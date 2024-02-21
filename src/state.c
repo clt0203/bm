@@ -1,0 +1,277 @@
+#include "can.h"
+#include "key.h"
+#include "led.h"
+#include "state.h"
+#include "store.h"
+
+#include <battery_manager_system/ddt_bms.h>
+#include <battery_manager_system/drivers/afe/afe.h>
+
+#define LOG_LEVEL CONFIG_BMS_DDT_LOG_LEVEL
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(sm);
+
+#define MAX_FREQUENCY 1000
+
+static struct k_work_q bms_work_q;
+
+K_THREAD_STACK_DEFINE(bms_stack_area, 512);
+
+static struct bms_work_t {
+	struct k_work work;
+	struct bms_t *bms;
+} bms_work;
+
+static inline void runtime(struct bms_t *bms)
+{
+	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_last_info *bms_last_info = &afe_data->last_info;
+
+	static int tick = 0;
+	tick += MAX_FREQUENCY / bms->sm_frequency;
+	if (tick >= MAX_FREQUENCY) {
+		tick -= MAX_FREQUENCY;
+		bms_last_info->runtime++;
+	}
+}
+
+static void canid_check(struct bms_t *bms)
+{
+	if (bms->can_id != CANID_UNKNOWM) {
+		bms->can_id_online_tick += MAX_FREQUENCY / bms->sm_frequency;
+		if (bms->can_id_online_tick >= MAX_FREQUENCY) {
+			bms->can_id_online_tick = 0;
+			bms_chgmos_opt(bms->dev, true);
+			bms_dsgmos_opt(bms->dev, true);
+		}
+	} else {
+		bms->can_id_online_tick = 0;
+		bms_chgmos_opt(bms->dev, false);
+		bms_dsgmos_opt(bms->dev, false);
+	}
+}
+
+void bms_set_frequency(struct bms_t *bms, uint32_t frequency)
+{
+	frequency = frequency > MAX_FREQUENCY ? MAX_FREQUENCY : frequency;
+	bms->sm_frequency = frequency;
+	bms->sm_cycle_count = 0;
+
+	LOG_DBG("%s: %d", __func__, frequency);
+
+	k_timer_start(&bms->sm_timer, K_NO_WAIT, K_USEC(1000000 / bms->sm_frequency));
+}
+
+static void bms_init_entry(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+	struct afe_ddt_data *afe_data = bms->dev->data;
+
+	LOG_DBG("%s", __func__);
+	led_display_soc(afe_data->info.RSOC);
+	bms_set_frequency(bms, 1);
+}
+
+static void bms_init_run(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+	struct afe_ddt_data *afe_data = bms->dev->data;
+
+	if (bms->sm_init_tick++ > 5)
+		power_switch(false);
+
+	led_display_soc(afe_data->info.RSOC);
+}
+
+static void bms_init_exit(void *obj)
+{
+	LOG_DBG("%s", __func__);
+}
+
+static void bms_poweron_anim_entry(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	LOG_DBG("%s", __func__);
+
+	bms_set_frequency(bms, 100);
+}
+
+static void bms_poweron_anim_run(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	if (bms->sm_poweron_anim_tick < 100) {
+		bms->sm_poweron_anim_tick++;
+		led_display_soc(bms->sm_poweron_anim_tick);
+	} else {
+		// TODO: poweroff when soc equarl less than 10. by zhengweiming
+		bms_set_state(bms, BMS_POWERON_STATE);
+	}
+}
+static void bms_poweron_entry(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	LOG_DBG("%s", __func__);
+
+	bms_set_frequency(bms, 1);
+}
+
+static void bms_poweron_run(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_sys_info *bms_info = &afe_data->info;
+
+	led_display_soc(afe_data->info.RSOC);
+	if (bms_info->CurCadc == 0) {
+		if (bms->sm_poweron_idle_tick++ > 60) {
+			bms_set_state(bms, BMS_SHUTDOWN_STATE);
+		}
+	} else {
+		bms->sm_poweron_idle_tick = 0;
+	}
+
+	runtime(bms);
+	canid_check(bms);
+}
+
+static void bms_flash_entry(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	LOG_DBG("%s", __func__);
+
+	bms_set_frequency(bms, 5);
+}
+
+static void bms_flash_run(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	static int soc = 100, tick = 0;
+	if (bms->sm_flash_click) {
+		tick = 0;
+		soc = 100;
+		led_display_soc(soc);
+	} else {
+		tick += MAX_FREQUENCY / bms->sm_frequency;
+		if (tick++ >= MAX_FREQUENCY * 3) {
+			tick = 0;
+			soc = 100;
+			bms_set_state(bms, BMS_POWERON_STATE);
+		} else {
+
+			led_display_soc(soc);
+
+			soc = soc == 0 ? 100 : 0;
+		}
+	}
+	runtime(bms);
+	canid_check(bms);
+}
+static void bms_shutdown_entry(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	LOG_DBG("%s", __func__);
+	bms_set_frequency(bms, 100);
+}
+static void bms_shutdown_run(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_last_info *bms_last_info = &afe_data->last_info;
+	struct afe_sys_info *bms_info = &afe_data->info;
+	static int soc = 100;
+
+	led_display_soc(soc);
+	if (soc == 10) {
+
+		bms_chgmos_opt(bms->dev, false);
+		bms_dsgmos_opt(bms->dev, false);
+	} else if (soc == 0) {
+
+		k_sem_take(&afe_data->info_lock, K_FOREVER);
+		bms_last_info->voltage = bms_info->Voltage;
+		bms_last_info->Temperature1 = bms_info->Temperature1;
+		bms_last_info->Temperature2 = bms_info->Temperature2;
+		bms_last_info->Temperature3 = bms_info->Temperature3;
+		bms_last_info->E2ulFCC = bms_info->E2ulFCC;
+		bms_last_info->RC = bms_info->RC;
+		bms_last_info->RSOC = bms_info->RSOC;
+		bms_last_info->E2uiCycleCount = bms_info->E2uiCycleCount;
+		bms_last_info->poweronCount += 1;
+		k_sem_give(&afe_data->info_lock);
+
+		strore_bms_info_write(bms);
+	} else if (soc == -100) // delay 1s to shutdown
+	{
+		power_switch(false);
+	}
+	soc--;
+}
+
+static const struct smf_state bms_states[] = {
+	[BMS_INIT_STATE] = SMF_CREATE_STATE(bms_init_entry, bms_init_run, bms_init_exit),
+	[BMS_POWERON_ANIM_STATE] =
+		SMF_CREATE_STATE(bms_poweron_anim_entry, bms_poweron_anim_run, NULL),
+	[BMS_POWERON_STATE] = SMF_CREATE_STATE(bms_poweron_entry, bms_poweron_run, NULL),
+	[BMS_FLASH_STATE] = SMF_CREATE_STATE(bms_flash_entry, bms_flash_run, NULL),
+	[BMS_SHUTDOWN_STATE] = SMF_CREATE_STATE(bms_shutdown_entry, bms_shutdown_run, NULL),
+};
+
+BUILD_ASSERT(ARRAY_SIZE(bms_states) == BMS_STATE_COUNT);
+
+void bms_set_state(const struct bms_t *bms, const enum bms_state_t state)
+{
+	__ASSERT(state < ARRAY_SIZE(bms_states), "invalid bms_state %d", state);
+	smf_set_state(SMF_CTX(bms), &bms_states[state]);
+}
+
+enum bms_state_t bms_get_state(struct bms_t *bms)
+{
+	return bms->ctx.current - &bms_states[0];
+}
+
+static void bms_timer_callback(struct k_timer *timer_id)
+{
+	void *data = k_timer_user_data_get(timer_id);
+	struct bms_work_t *bms_work = (struct bms_work_t *)data;
+
+	k_work_submit_to_queue(&bms_work_q, &bms_work->work);
+}
+
+static void bms_handler(struct k_work *work)
+{
+	struct bms_work_t *p = CONTAINER_OF(work, struct bms_work_t, work);
+	struct bms_t *bms = p->bms;
+
+	smf_run_state(SMF_CTX(bms));
+	bms->sm_cycle_count += 1;
+}
+
+void bms_sm_init(struct bms_t *bms, const enum bms_state_t state)
+{
+	LOG_DBG("%s", __func__);
+	bms_work.bms = bms;
+	const struct k_work_queue_config bms_workq_cfg = {
+		.name = "bmsworkq",
+		.no_yield = true,
+	};
+	k_work_queue_init(&bms_work_q);
+
+	k_work_queue_start(&bms_work_q, bms_stack_area, K_THREAD_STACK_SIZEOF(bms_stack_area), 0,
+			   &bms_workq_cfg);
+
+	k_work_init(&bms_work.work, bms_handler);
+
+	k_timer_init(&bms->sm_timer, &bms_timer_callback, NULL);
+
+	k_timer_user_data_set(&bms->sm_timer, (void *)&bms_work);
+
+	bms_set_frequency(bms, 1);
+
+	smf_set_initial(SMF_CTX(bms), &bms_states[state]);
+}

@@ -1,0 +1,38 @@
+#pragma once
+
+#include <zephyr/device.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/hwinfo.h>
+#include <zephyr/kernel.h>
+#include <zephyr/smf.h>
+
+struct bms_t {
+	struct smf_ctx ctx;
+	const struct device *dev;
+	struct gpio_callback key_pwrkey_cb_data;
+	uint32_t uuid[3];
+	int can_id;
+	int can_id_online_tick;
+	struct k_sem can_tx_lock;
+
+	struct k_timer sm_timer;
+	uint32_t sm_frequency;
+	uint32_t sm_cycle_count;
+	uint8_t sm_init_tick;
+	uint8_t sm_poweron_anim_tick;
+	uint8_t sm_poweron_idle_tick;
+	uint8_t sm_flash_click;
+};
+
+enum bms_state_t {
+	BMS_INIT_STATE,
+	BMS_POWERON_ANIM_STATE,
+	BMS_POWERON_STATE,
+	BMS_FLASH_STATE,
+	BMS_SHUTDOWN_STATE,
+	BMS_STATE_COUNT
+};
+
+void bms_sm_init(struct bms_t *bms, const enum bms_state_t state);
+void bms_set_state(const struct bms_t *bms, const enum bms_state_t state);
+enum bms_state_t bms_get_state(struct bms_t *bms);
