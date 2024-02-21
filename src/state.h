@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ring.h"
+
 #include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/hwinfo.h>
@@ -13,7 +15,7 @@ struct bms_t {
 	uint32_t uuid[3];
 	int can_id;
 	int can_id_online_tick;
-	struct k_sem can_tx_lock;
+	struct ring_buf can_tx_rb;
 
 	struct k_timer sm_timer;
 	uint32_t sm_frequency;

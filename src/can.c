@@ -1,4 +1,5 @@
 #include "can.h"
+#include "ring.h"
 #include "state.h"
 
 #include <zephyr/device.h>
@@ -34,7 +35,7 @@ CAN_MSGQ_DEFINE(can_msgq, 5);
 #define cmd_r(ext)    bits_r(ext, 9, 0x3ff)
 #define cmd_w(ext, v) bits_w(ext, 9, 0x3ff, v)
 
-#define PACK_N_BUFS 2048
+#define PACK_N_BUFS 64
 
 #define RX_THREAD_PRIORITY   2
 #define RX_THREAD_STACK_SIZE 512
@@ -73,7 +74,6 @@ void make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *da
 	uint8_t lenTemp = len;
 	struct can_frame frame = {0};
 	int canid = bms->can_id;
-	k_sem_take(&bms->can_tx_lock, K_FOREVER);
 
 	frame.flags = CAN_FRAME_IDE;
 	do {
@@ -109,9 +109,8 @@ void make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *da
 			lenTemp = 0;
 		// LOG_DBG("cmd:%x,canid:%x,packn:%d,packflag:%d\r\n", cmd_r(frame.id),
 		// 	canid_r(frame.id), packn_r(frame.id), packflag_r(frame.id));
-		can_send(can_dev, &frame, K_FOREVER, NULL, NULL);
+		ring_write(&bms->can_tx_rb, &frame);
 	} while (lenTemp);
-	k_sem_give(&bms->can_tx_lock);
 }
 
 static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned short cmd, int len,
@@ -282,12 +281,17 @@ static void send_thread(void *arg1, void *arg2, void *arg3)
 	ARG_UNUSED(arg3);
 	struct can_frame frame;
 	struct bms_t *bms = (struct bms_t *)arg1;
+	int rst;
 
 	while (1) {
-		k_sleep(K_MSEC(1000));
-		// if (k_msgq_get(&can_msgq, &frame, K_FOREVER) == 0) {
-		// 	recv_can_msg(&frame);
-		// }
+		do {
+			rst = ring_read(&bms->can_tx_rb, &frame);
+			if (rst == -1)
+				break;
+			can_send(can_dev, &frame, K_FOREVER, NULL, NULL);
+		} while (1);
+
+		k_sleep(K_MSEC(1));
 	}
 }
 
@@ -407,8 +411,6 @@ void can_init(struct bms_t *bms)
 	bms_info->batIDRes = CANID_UNKNOWM;
 	bms->can_id = CANID_UNKNOWM;
 
-	k_sem_init(&bms->can_tx_lock, 0, 1);
-
 	ret = adc_channel_setup_dt(&canid_adc_dt);
 	if (ret < 0) {
 		LOG_ERR("Could not setup channel #%d (%d)\n", canid_adc_dt.channel_id, ret);
@@ -446,5 +448,5 @@ void can_init(struct bms_t *bms)
 	if (!rx_tid) {
 		LOG_ERR("ERROR spawning rx thread");
 	}
-	k_sem_give(&bms->can_tx_lock);
+	ring_init(&bms->can_tx_rb, sizeof(struct can_frame) * 5, sizeof(struct can_frame));
 }
