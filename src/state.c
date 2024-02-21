@@ -37,14 +37,18 @@ static inline void runtime(struct bms_t *bms)
 
 static void canid_check(struct bms_t *bms)
 {
+	static bool is_checked = false;
+
 	if (bms->can_id != CANID_UNKNOWM) {
 		bms->can_id_online_tick += MAX_FREQUENCY / bms->sm_frequency;
-		if (bms->can_id_online_tick >= MAX_FREQUENCY) {
+		if (bms->can_id_online_tick >= MAX_FREQUENCY && is_checked == false) {
+			is_checked = true;
 			bms->can_id_online_tick = 0;
 			bms_chgmos_opt(bms->dev, true);
 			bms_dsgmos_opt(bms->dev, true);
 		}
 	} else {
+		is_checked = false;
 		bms->can_id_online_tick = 0;
 		bms_chgmos_opt(bms->dev, false);
 		bms_dsgmos_opt(bms->dev, false);

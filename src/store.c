@@ -10,7 +10,8 @@
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(store);
 
-#define BMS_INFO_AREA FIXED_PARTITION_ID(bms_info_partition)
+#define BMS_INFO_AREA	 FIXED_PARTITION_ID(bms_info_partition)
+#define BMS_FACTORY_AREA FIXED_PARTITION_ID(factory_partition)
 
 static void strore_bms_info_init(struct afe_last_info *bms_info)
 {
@@ -18,7 +19,7 @@ static void strore_bms_info_init(struct afe_last_info *bms_info)
 	bms_info->magic = AFE_LAST_INFO_MAGIC;
 }
 
-void strore_bms_info_read(struct bms_t *bms)
+static void strore_bms_info_read(struct bms_t *bms)
 {
 	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 	struct afe_last_info *bms_info = &afe_data->last_info;
@@ -116,4 +117,66 @@ void strore_bms_info_write(struct bms_t *bms)
 	} while (rst != 0 && retry > 0);
 
 	flash_area_close(fap);
+}
+
+static void strore_bms_factory_read(struct bms_t *bms)
+{
+	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_calibrate *bms_cali = &afe_data->cali;
+	const struct flash_area *fap;
+	struct flash_sector sector;
+#define FLASH_MAGIC 0xdeadc0de
+	uint32_t flash_magic = FLASH_MAGIC;
+	int sec_cnt = 1;
+
+	flash_area_open(BMS_FACTORY_AREA, &fap);
+
+	flash_area_get_sectors(BMS_FACTORY_AREA, &sec_cnt, &sector);
+
+	flash_area_read(fap, 0, &flash_magic, sizeof(flash_magic));
+
+	if (flash_magic == FLASH_MAGIC) { // no found record
+		flash_area_read(fap, sizeof(flash_magic), bms_cali, sizeof(struct afe_calibrate));
+	}
+
+	LOG_DBG("E2uiVPackGain:%d E2siCadcGain:%d E2siCadcZero:%d E2siTempe1Offset:%d "
+		"E2siTempe2Offset:%d E2siTempe3Offset:%d E2ucCalibrated:%d",
+		bms_cali->E2uiVPackGain, bms_cali->E2siCadcGain, bms_cali->E2siCadcZero,
+		bms_cali->E2siTempe1Offset, bms_cali->E2siTempe2Offset, bms_cali->E2siTempe3Offset,
+		bms_cali->E2ucCalibrated);
+	flash_area_close(fap);
+}
+
+void strore_bms_factory_write(struct bms_t *bms)
+{
+	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_calibrate *bms_cali = &afe_data->cali;
+	const struct flash_area *fap;
+	struct flash_sector sector;
+#define FLASH_MAGIC 0xdeadc0de
+	uint32_t flash_magic = FLASH_MAGIC;
+	int sec_cnt = 1;
+
+	flash_area_open(BMS_FACTORY_AREA, &fap);
+
+	flash_area_get_sectors(BMS_FACTORY_AREA, &sec_cnt, &sector);
+
+	flash_area_erase(fap, 0, sector.fs_size);
+
+	flash_area_write(fap, 0, &flash_magic, sizeof(flash_magic));
+
+	flash_area_write(fap, sizeof(flash_magic), bms_cali, sizeof(struct afe_calibrate));
+
+	LOG_DBG("E2uiVPackGain:%d E2siCadcGain:%d E2siCadcZero:%d E2siTempe1Offset:%d "
+		"E2siTempe2Offset:%d E2siTempe3Offset:%d E2ucCalibrated:%d",
+		bms_cali->E2uiVPackGain, bms_cali->E2siCadcGain, bms_cali->E2siCadcZero,
+		bms_cali->E2siTempe1Offset, bms_cali->E2siTempe2Offset, bms_cali->E2siTempe3Offset,
+		bms_cali->E2ucCalibrated);
+
+	flash_area_close(fap);
+}
+void strore_init(struct bms_t *bms)
+{
+	strore_bms_info_read(bms);
+	strore_bms_factory_read(bms);
 }

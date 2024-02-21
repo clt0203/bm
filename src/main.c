@@ -93,7 +93,7 @@ void main(void)
 	m_bms.dev = bms_dev;
 
 	hwinfo_get_device_id((uint8_t *)&m_bms.uuid, sizeof(m_bms.uuid));
-	strore_bms_info_read(&m_bms);
+	strore_init(&m_bms);
 	bms_algo_init(m_bms.dev);
 
 	led_display_soc(afe_data->info.RSOC);

@@ -1,11 +1,13 @@
 #include "can.h"
 #include "ring.h"
 #include "state.h"
+#include "store.h"
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/can.h>
 
+#include <battery_manager_system/ddt_bms.h>
 #include <battery_manager_system/drivers/afe/afe.h>
 #include <battery_manager_system/dts/ddt_bms_define.h>
 
@@ -116,13 +118,8 @@ void make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *da
 static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned short cmd, int len,
 			    unsigned char *data)
 {
-	// static struct boot_arg b_arg;
-	// static int wr_offset = 0;
-	// int rst = 0;
-	// static int msg;
 
 	LOG_DBG("cmd:0x%02x len:%d ", cmd, len);
-	// if (canid == can_id) {
 	switch (cmd) {
 	// case CMD_ID:
 	// 	struct boot_arg arg;
@@ -132,74 +129,90 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 	// 	hwinfo_get_device_id(id.mcu_id, sizeof(id.mcu_id));
 	// 	make_pack_to_send(0x140, CMD_ID, sizeof(struct _id), &id);
 	// 	break;
-	// case CMD_DCHG_MOS:
-	// 	if (len != 1) {
-	// 		return;
-	// 	}
-	// 	void DCG_ENABLE(BOOL enable);
-	// 	DCG_ENABLE(data[0] == 1 ? TRUE : FALSE);
-	// 	printk("dchg:%d\r\n", data[0] == 1 ? TRUE : FALSE);
-	// 	make_pack_to_send(0x140, CMD_DCHG_MOS, 1, data);
-	// 	break;
-
-	// case CMD_VOL_CALIBRATE:
-	// 	memcpy(&cali.E2uiVPackGain, data, sizeof(cali.E2uiVPackGain));
-	// 	make_pack_to_send(0x140, CMD_VOL_CALIBRATE, sizeof(cali.E2uiVPackGain),
-	// 			  &cali.E2uiVPackGain);
-	// 	break;
-	// case CMD_0_CUR_CALIBRATE:
-	// 	memcpy(&cali.E2siCadcZero, data, sizeof(cali.E2siCadcZero));
-	// 	make_pack_to_send(0x140, CMD_0_CUR_CALIBRATE, sizeof(cali.E2siCadcZero),
-	// 			  &cali.E2siCadcZero);
-	// 	break;
-	// case CMD_CUR_CALIBRATE:
-	// 	memcpy(&cali.E2siCadcGain, data, sizeof(cali.E2siCadcGain));
-	// 	make_pack_to_send(0x140, CMD_CUR_CALIBRATE, sizeof(cali.E2siCadcGain),
-	// 			  &cali.E2siCadcGain);
-	// 	break;
-	// case CMD_TMP_CALIBRATE:
-	// 	int extTemp;
-	// 	memcpy(&extTemp, data, len);
-	// 	cali.E2siTempe1Offset = extTemp - AFE.Temp1;
-	// 	cali.E2siTempe2Offset = extTemp - AFE.Temp2;
-	// 	cali.E2siTempe3Offset = extTemp - AFE.Temp3;
-	// 	make_pack_to_send(0x140, CMD_TMP_CALIBRATE, len, data);
-	// 	break;
-	// case CMD_FLAG_CALIBRATE:
-	// 	cali.E2ucCalibrated = 0xaa;
-	// 	factory_arg_save(&cali);
-	// 	make_pack_to_send(0x140, CMD_FLAG_CALIBRATE, 1, data);
-	// 	break;
-
-	// case CMD_CHG_MOS:
-	// 	if (len != 1) {
-	// 		return;
-	// 	}
-	// 	void CHG_ENABLE(BOOL enable);
-	// 	CHG_ENABLE(data[0] == 1 ? TRUE : FALSE);
-	// 	printk("chg:%d\r\n", data[0] == 1 ? TRUE : FALSE);
-	// 	make_pack_to_send(0x140, CMD_CHG_MOS, 1, data);
-	// 	break;
+	case CMD_DCHG_MOS: {
+		if (len != 1) {
+			return;
+		}
+		bms_dsgmos_opt(bms->dev, data[0] == 1 ? true : false);
+		LOG_DBG("dchg:%d", data[0] == 1 ? true : false);
+		make_pack_to_send(bms, CMD_DCHG_MOS, 1, data);
+		break;
+	}
+	case CMD_CHG_MOS: {
+		if (len != 1) {
+			return;
+		}
+		bms_chgmos_opt(bms->dev, data[0] == 1 ? true : false);
+		LOG_DBG("chg:%d", data[0] == 1 ? true : false);
+		make_pack_to_send(bms, CMD_CHG_MOS, 1, data);
+		break;
+	}
+	case CMD_FLAG_CALIBRATE: {
+		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+		struct afe_calibrate *bms_cali = &afe_data->cali;
+		bms_cali->E2ucCalibrated = 0xaa;
+		strore_bms_factory_write(bms);
+		make_pack_to_send(bms, CMD_FLAG_CALIBRATE, 1, data);
+		break;
+	}
+	case CMD_VOL_CALIBRATE: {
+		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+		struct afe_calibrate *bms_cali = &afe_data->cali;
+		memcpy(&bms_cali->E2uiVPackGain, data, sizeof(bms_cali->E2uiVPackGain));
+		make_pack_to_send(bms, CMD_VOL_CALIBRATE, sizeof(bms_cali->E2uiVPackGain),
+				  (uint8_t *)&bms_cali->E2uiVPackGain);
+		break;
+	}
+	case CMD_0_CUR_CALIBRATE: {
+		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+		struct afe_calibrate *bms_cali = &afe_data->cali;
+		memcpy(&bms_cali->E2siCadcZero, data, sizeof(bms_cali->E2siCadcZero));
+		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->E2siCadcZero),
+				  (uint8_t *)&bms_cali->E2siCadcZero);
+		break;
+	}
+	case CMD_CUR_CALIBRATE: {
+		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+		struct afe_calibrate *bms_cali = &afe_data->cali;
+		memcpy(&bms_cali->E2siCadcGain, data, sizeof(bms_cali->E2siCadcGain));
+		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->E2siCadcGain),
+				  (uint8_t *)&bms_cali->E2siCadcGain);
+		break;
+	}
+	case CMD_TMP_CALIBRATE: {
+		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+		struct afe_calibrate *bms_cali = &afe_data->cali;
+		struct afe_sys_info *bms_info = &afe_data->info;
+		int extTemp;
+		memcpy(&extTemp, data, len);
+		memcpy(&bms_cali->E2siCadcGain, data, sizeof(bms_cali->E2siCadcGain));
+		bms_cali->E2siTempe1Offset = extTemp - bms_info->Temperature1;
+		bms_cali->E2siTempe2Offset = extTemp - bms_info->Temperature2;
+		bms_cali->E2siTempe3Offset = extTemp - bms_info->Temperature3;
+		make_pack_to_send(bms, CMD_TMP_CALIBRATE, len, data);
+		break;
+	}
+	case CMD_POWER_HOLD: {
+		bms_set_state(bms, BMS_POWERON_ANIM_STATE);
+		make_pack_to_send(bms, cmd, len, data);
+		break;
+	}
+	case CMD_POWER_OFF: {
+		bms_set_state(bms, BMS_SHUTDOWN_STATE);
+		make_pack_to_send(bms, cmd, len, data);
+		break;
+	}
 	// case CMD_RECOVERY:
 	// 	enteryRecovery[1] = 1;
 	// 	enteryRecovery[2] = BOOT_ARG_FLAG_RECOVERY;
 	// 	jump_to_boot();
 	// 	// sys_reboot(0);
 	// 	break;
-	// case CMD_POWER_HOLD:
-	// 	msg = 3;
-	// 	k_msgq_put(get_bms_msgq(), &msg, K_NO_WAIT);
-	// 	make_pack_to_send(0x140, cmd, len, data);
-	// 	break;
-	// case CMD_POWER_OFF:
-	// 	msg = 2;
-	// 	k_msgq_put(get_bms_msgq(), &msg, K_NO_WAIT);
-	// 	break;
 	default:
-		make_pack_to_send(bms, cmd, len, data);
+		data[0] = -1;
+		make_pack_to_send(bms, cmd, 1, data);
 		break;
 	}
-	// }
 }
 
 static void package_can_rx_msg(struct bms_t *bms, struct can_frame *p_can_msg)
