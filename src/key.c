@@ -1,3 +1,4 @@
+#include "can.h"
 #include "key.h"
 #include "state.h"
 
@@ -18,13 +19,7 @@ static void pwr_key_long_press_cb(struct k_timer *timer)
 	void *data = k_timer_user_data_get(timer);
 	struct bms_t *bms = (struct bms_t *)data;
 
-	LOG_DBG("long press");
-
-	if (bms_get_state(bms) == BMS_INIT_STATE) {
-		bms_set_state(bms, BMS_POWERON_ANIM_STATE);
-	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {
-		bms_set_state(bms, BMS_SHUTDOWN_STATE);
-	}
+	k_work_submit(&bms->key_long_press_work);
 }
 K_TIMER_DEFINE(long_press_dect, pwr_key_long_press_cb, NULL);
 
@@ -33,18 +28,7 @@ static void shake_cb(struct k_timer *timer)
 	void *data = k_timer_user_data_get(timer);
 	struct bms_t *bms = (struct bms_t *)data;
 
-	LOG_DBG("click:%d", bms_get_state(bms));
-
-	if (bms_get_state(bms) == BMS_INIT_STATE) {
-		bms->sm_init_tick = 0;
-		k_timer_start(&long_press_dect, K_MSEC(1000), K_NO_WAIT);
-	} else if (bms_get_state(bms) == BMS_POWERON_STATE) {
-		bms->sm_flash_click = 1;
-		bms_set_state(bms, BMS_FLASH_STATE);
-	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {
-		bms->sm_flash_click = 1;
-		k_timer_start(&long_press_dect, K_MSEC(1000), K_NO_WAIT);
-	}
+	k_work_submit(&bms->key_click_work);
 }
 K_TIMER_DEFINE(shake_dect, shake_cb, NULL);
 
@@ -76,6 +60,38 @@ static void pwr_key_callback(const struct device *port, struct gpio_callback *cb
 	}
 }
 
+static void click_worker(struct k_work *work)
+{
+	struct bms_t *bms = CONTAINER_OF(work, struct bms_t, key_click_work);
+
+	LOG_DBG("click:%d", bms_get_state(bms));
+	make_pack_to_send(bms, CMD_KEY_TEST, 0, NULL);
+
+	if (bms_get_state(bms) == BMS_INIT_STATE) {
+		bms->sm_init_tick = 0;
+		k_timer_start(&long_press_dect, K_MSEC(1000), K_NO_WAIT);
+	} else if (bms_get_state(bms) == BMS_POWERON_STATE) {
+		bms->sm_flash_click = 1;
+		bms_set_state(bms, BMS_FLASH_STATE);
+	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {
+		bms->sm_flash_click = 1;
+		k_timer_start(&long_press_dect, K_MSEC(1000), K_NO_WAIT);
+	}
+}
+
+static void long_press_worker(struct k_work *work)
+{
+	struct bms_t *bms = CONTAINER_OF(work, struct bms_t, key_long_press_work);
+
+	LOG_DBG("long press");
+
+	if (bms_get_state(bms) == BMS_INIT_STATE) {
+		bms_set_state(bms, BMS_POWERON_ANIM_STATE);
+	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {
+		bms_set_state(bms, BMS_SHUTDOWN_STATE);
+	}
+}
+
 int key_init(struct bms_t *bms)
 {
 	int ret = 0;
@@ -103,6 +119,8 @@ int key_init(struct bms_t *bms)
 	k_timer_user_data_set(&long_press_dect, (void *)bms);
 	k_timer_user_data_set(&shake_dect, (void *)bms);
 
+	k_work_init(&bms->key_click_work, click_worker);
+	k_work_init(&bms->key_long_press_work, long_press_worker);
 	gpio_init_callback(&bms->key_pwrkey_cb_data, pwr_key_callback, BIT(pwrkey.pin));
 	gpio_add_callback(pwrkey.port, &bms->key_pwrkey_cb_data);
 

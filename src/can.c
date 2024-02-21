@@ -304,11 +304,8 @@ static void recv_thread(void *arg1, void *arg2, void *arg3)
 	struct bms_t *bms = (struct bms_t *)arg1;
 
 	while (1) {
-		// if (k_msgq_get(&can_msgq, &frame, K_FOREVER) == 0) {
-		if (k_msgq_get(&can_msgq, &frame, K_MSEC(1000)) == 0) {
+		if (k_msgq_get(&can_msgq, &frame, K_FOREVER) == 0) {
 			recv_can_msg(bms, &frame);
-		} else {
-			make_pack_to_send(bms, 0x55, 0, 0);
 		}
 	}
 }

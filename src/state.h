@@ -12,6 +12,8 @@ struct bms_t {
 	struct smf_ctx ctx;
 	const struct device *dev;
 	struct gpio_callback key_pwrkey_cb_data;
+	struct k_work key_click_work;
+	struct k_work key_long_press_work;
 	uint32_t uuid[3];
 	int can_id;
 	int can_id_online_tick;
