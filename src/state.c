@@ -192,11 +192,9 @@ static void bms_shutdown_run(void *obj)
 
 	led_display_soc(soc);
 	if (soc == 10) {
-
 		bms_chgmos_opt(bms->dev, false);
 		bms_dsgmos_opt(bms->dev, false);
 	} else if (soc == 0) {
-
 		k_sem_take(&afe_data->info_lock, K_FOREVER);
 		bms_last_info->voltage = bms_info->Voltage;
 		bms_last_info->Temperature1 = bms_info->Temperature1;

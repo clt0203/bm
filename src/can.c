@@ -1,3 +1,4 @@
+
 #include "can.h"
 #include "ring.h"
 #include "state.h"
@@ -15,7 +16,16 @@
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(can);
 
+#include "boot.h"
+
 CAN_MSGQ_DEFINE(can_msgq, 5);
+
+#if CONFIG_DDTBOOT_NOINIT_RAM_SIZE == 0
+#error "undefine DDTBOOT_NOINIT_RAM_SIZE!"
+#endif
+uint32_t enteryRecovery[4]
+	__attribute__((section(".ddtboot_noinit"))); // 0:init flag, 1:app set flag,
+						     // 2:recovery flag, 3:reserved
 
 #define PACK_NULL 0x00 // 不分包
 #define PACK_BEG  0x01 // 分包第一个
@@ -202,16 +212,22 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		make_pack_to_send(bms, cmd, len, data);
 		break;
 	}
-	// case CMD_RECOVERY:
-	// 	enteryRecovery[1] = 1;
-	// 	enteryRecovery[2] = BOOT_ARG_FLAG_RECOVERY;
-	// 	jump_to_boot();
-	// 	// sys_reboot(0);
-	// 	break;
-	default:
+	case CMD_RECOVERY: {
+#define BOOT_ARG_FLAG_NORMAL_BOOT 0
+#define BOOT_ARG_FLAG_UPDATE_APP  1
+#define BOOT_ARG_FLAG_RECOVERY	  2
+#define BOOT_ARG_FLAG_NOT_APP	  3
+#define BOOT_ARG_FLAG_APP_BAD	  4
+		enteryRecovery[1] = 1;
+		enteryRecovery[2] = BOOT_ARG_FLAG_RECOVERY;
+		jump_to_boot();
+		break;
+	}
+	default: {
 		data[0] = -1;
 		make_pack_to_send(bms, cmd, 1, data);
 		break;
+	}
 	}
 }
 
