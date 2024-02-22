@@ -10,6 +10,8 @@
 
 enum {
 	CMD_ID = 0x00, // 读ID（软件ID和MCU ID）
+	CMD_INFO_SEND,
+	CMD_AFE_SEND,
 
 	CMD_DCHG_MOS = 0x03, // 放电mos控制
 	CMD_VOL_CALIBRATE,   // 电压校准

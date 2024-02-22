@@ -91,28 +91,41 @@ static int strore_bms_info_flash_free_count(void)
 void strore_bms_info_write(struct bms_t *bms)
 {
 	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_last_info *bms_info = &afe_data->last_info;
+	struct afe_last_info *bms_last_info = &afe_data->last_info;
+	struct afe_sys_info *bms_info = &afe_data->info;
 	const struct flash_area *fap;
-	struct flash_sector bms_info_sector;
+	struct flash_sector sector;
 	int sec_cnt = 1;
 	int free_cnt = strore_bms_info_flash_free_count();
 	int rst = 0, retry = 3;
 
-	if (bms_info->magic != AFE_LAST_INFO_MAGIC)
+	k_sem_take(&afe_data->info_lock, K_FOREVER);
+	bms_last_info->voltage = bms_info->Voltage;
+	bms_last_info->Temperature1 = bms_info->Temperature1;
+	bms_last_info->Temperature2 = bms_info->Temperature2;
+	bms_last_info->Temperature3 = bms_info->Temperature3;
+	bms_last_info->E2ulFCC = bms_info->E2ulFCC;
+	bms_last_info->RC = bms_info->RC;
+	bms_last_info->RSOC = bms_info->RSOC;
+	bms_last_info->poweronCount += 1;
+	bms_last_info->E2uiCycleCount = bms_info->E2uiCycleCount;
+	k_sem_give(&afe_data->info_lock);
+
+	if (bms_last_info->magic != AFE_LAST_INFO_MAGIC)
 		return;
 
 	flash_area_open(BMS_INFO_AREA, &fap);
 
-	flash_area_get_sectors(BMS_INFO_AREA, &sec_cnt, &bms_info_sector);
+	flash_area_get_sectors(BMS_INFO_AREA, &sec_cnt, &sector);
 
 	if (free_cnt == 0) {
-		flash_area_erase(fap, 0, bms_info_sector.fs_size);
+		flash_area_erase(fap, 0, sector.fs_size);
 		free_cnt = strore_bms_info_flash_free_count();
 	}
 
 	do {
-		rst = flash_area_write(fap, (free_cnt - 1) * sizeof(struct afe_last_info), bms_info,
-				       sizeof(struct afe_last_info));
+		rst = flash_area_write(fap, (free_cnt - 1) * sizeof(struct afe_last_info),
+				       bms_last_info, sizeof(struct afe_last_info));
 		retry--;
 	} while (rst != 0 && retry > 0);
 

@@ -213,13 +213,9 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		break;
 	}
 	case CMD_RECOVERY: {
-#define BOOT_ARG_FLAG_NORMAL_BOOT 0
-#define BOOT_ARG_FLAG_UPDATE_APP  1
-#define BOOT_ARG_FLAG_RECOVERY	  2
-#define BOOT_ARG_FLAG_NOT_APP	  3
-#define BOOT_ARG_FLAG_APP_BAD	  4
 		enteryRecovery[1] = 1;
 		enteryRecovery[2] = BOOT_ARG_FLAG_RECOVERY;
+		strore_bms_info_write(bms);
 		jump_to_boot();
 		break;
 	}

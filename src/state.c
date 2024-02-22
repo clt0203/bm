@@ -185,9 +185,6 @@ static void bms_shutdown_entry(void *obj)
 static void bms_shutdown_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_last_info *bms_last_info = &afe_data->last_info;
-	struct afe_sys_info *bms_info = &afe_data->info;
 	static int soc = 100;
 
 	led_display_soc(soc);
@@ -195,20 +192,8 @@ static void bms_shutdown_run(void *obj)
 		bms_chgmos_opt(bms->dev, false);
 		bms_dsgmos_opt(bms->dev, false);
 	} else if (soc == 0) {
-		k_sem_take(&afe_data->info_lock, K_FOREVER);
-		bms_last_info->voltage = bms_info->Voltage;
-		bms_last_info->Temperature1 = bms_info->Temperature1;
-		bms_last_info->Temperature2 = bms_info->Temperature2;
-		bms_last_info->Temperature3 = bms_info->Temperature3;
-		bms_last_info->E2ulFCC = bms_info->E2ulFCC;
-		bms_last_info->RC = bms_info->RC;
-		bms_last_info->RSOC = bms_info->RSOC;
-		bms_last_info->E2uiCycleCount = bms_info->E2uiCycleCount;
-		bms_last_info->poweronCount += 1;
-		k_sem_give(&afe_data->info_lock);
-
 		strore_bms_info_write(bms);
-	} else if (soc == -100) // delay 1s to shutdown
+	} else if (soc == -10) // delay 100ms to shutdown
 	{
 		power_switch(false);
 	}

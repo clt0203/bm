@@ -3,7 +3,6 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
-
 #include "can.h"
 #include "key.h"
 #include "led.h"
@@ -23,6 +22,9 @@
 #define LOG_LEVEL CONFIG_BMS_DDT_LOG_LEVEL
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(main);
+
+#include "boot.h"
+#include "wdt.h"
 
 static struct bms_t m_bms;
 const struct device *bms_dev = DEVICE_DT_GET(DT_ALIAS(ddt_afe));
@@ -81,15 +83,19 @@ void bms_update(const struct device *dev)
 {
 	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)m_bms.dev->data;
 
-	make_pack_to_send(&m_bms, 0x1, sizeof(afe_data->info), (uint8_t *)&afe_data->info);
-	// data_print(dev);
+	make_pack_to_send(&m_bms, CMD_INFO_SEND, sizeof(afe_data->info),
+			  (uint8_t *)&afe_data->info);
+	// make_pack_to_send(&m_bms, CMD_AFE_SEND, sizeof(afe_data->raw), (uint8_t
+	// *)&afe_data->raw); data_print(dev);
 }
 
 void main(void)
 {
 	uint32_t ready_tick = 0;
+	int normal_run_tick = 0;
 	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)m_bms.dev->data;
 
+	wdt_init();
 	m_bms.dev = bms_dev;
 
 	hwinfo_get_device_id((uint8_t *)&m_bms.uuid, sizeof(m_bms.uuid));
@@ -111,8 +117,25 @@ void main(void)
 			LOG_ERR("bms is not ready");
 			power_switch(false);
 		}
-
 		k_sleep(K_MSEC(1));
 	}
+
 	bms_update_cb_reg(bms_dev, bms_update);
+
+	while (1) {
+
+		if (normal_run_tick == 10) {
+			struct boot_arg arg;
+			boot_arg_get(&arg);
+			if (arg.app_boot_cnt == 0) {
+				arg.app_boot_cnt = 1;
+				boot_arg_save(&arg);
+			}
+		} else {
+			if (normal_run_tick < 30)
+				normal_run_tick++;
+		}
+		task_wdt_feed(task_wdt_id);
+		k_sleep(K_MSEC(100));
+	}
 }
