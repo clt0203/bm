@@ -26,12 +26,30 @@ struct bms_t {
 	uint8_t sm_poweron_anim_tick;
 	uint8_t sm_poweron_idle_tick;
 	uint8_t sm_flash_click;
+	uint8_t sm_fault_code;
+	uint8_t sm_fault_code_anim;
+	uint8_t sm_fault_code_anim_tick;
+};
+
+enum fault_code {
+	f_hv = 1,
+	f_lv,
+	f_ocd1,
+	f_ocd2,
+	f_occ,
+	f_sc,
+	f_pf,
+	f_utc,
+	f_otc,
+	f_utd,
+	f_otd,
 };
 
 enum bms_state_t {
 	BMS_INIT_STATE,
 	BMS_POWERON_ANIM_STATE,
 	BMS_POWERON_STATE,
+	BMS_FAULT_STATE,
 	BMS_FLASH_STATE,
 	BMS_SHUTDOWN_STATE,
 	BMS_STATE_COUNT

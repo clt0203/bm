@@ -70,7 +70,8 @@ static void click_worker(struct k_work *work)
 	if (bms_get_state(bms) == BMS_INIT_STATE) {
 		bms->sm_init_tick = 0;
 		k_timer_start(&long_press_dect, K_MSEC(1000), K_NO_WAIT);
-	} else if (bms_get_state(bms) == BMS_POWERON_STATE) {
+	} else if (bms_get_state(bms) == BMS_POWERON_STATE ||
+		   bms_get_state(bms) == BMS_FAULT_STATE) {
 		bms->sm_flash_click = 1;
 		bms_set_state(bms, BMS_FLASH_STATE);
 	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {

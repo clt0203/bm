@@ -35,6 +35,62 @@ static inline void runtime(struct bms_t *bms)
 	}
 }
 
+static inline void fault_check(struct bms_t *bms)
+{
+	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_sys_info *bms_info = &afe_data->info;
+
+	if (bms_info->uiBatStatus.bits.bHV) {
+		bms->sm_fault_code = f_hv;
+	} else if (bms_info->uiBatStatus.bits.bLV) {
+		bms->sm_fault_code = f_lv;
+	} else if (bms_info->uiBatStatus.bits.bOCD1) {
+		bms->sm_fault_code = f_ocd1;
+	} else if (bms_info->uiBatStatus.bits.bOCD2) {
+		bms->sm_fault_code = f_ocd2;
+	} else if (bms_info->uiBatStatus.bits.bOCC) {
+		bms->sm_fault_code = f_occ;
+	} else if (bms_info->uiBatStatus.bits.bSC) {
+		bms->sm_fault_code = f_sc;
+	} else if (bms_info->uiBatStatus.bits.bPF) {
+		bms->sm_fault_code = f_pf;
+	} else if (bms_info->uiBatStatus.bits.bUTC) {
+		if (bms_info->uiPackStatus.bits.bCHGING) {
+			bms->sm_fault_code = f_utc;
+		} else {
+			bms->sm_fault_code = 0;
+		}
+	} else if (bms_info->uiBatStatus.bits.bOTC) {
+		if (bms_info->uiPackStatus.bits.bCHGING) {
+			bms->sm_fault_code = f_otc;
+		} else {
+			bms->sm_fault_code = 0;
+		}
+	} else if (bms_info->uiBatStatus.bits.bUTD) {
+		if (bms_info->uiPackStatus.bits.bDSGING) {
+			bms->sm_fault_code = f_utd;
+		} else {
+			bms->sm_fault_code = 0;
+		}
+	} else if (bms_info->uiBatStatus.bits.bOTD) {
+		if (bms_info->uiPackStatus.bits.bDSGING) {
+			bms->sm_fault_code = f_otd;
+		} else {
+			bms->sm_fault_code = 0;
+		}
+	} else {
+		bms->sm_fault_code = 0;
+	}
+
+	if (bms_get_state(bms) == BMS_POWERON_STATE || bms_get_state(bms) == BMS_FLASH_STATE) {
+		if (bms->sm_fault_code)
+			bms_set_state(bms, BMS_FAULT_STATE);
+	} else if (bms_get_state(bms) == BMS_FAULT_STATE) {
+		if (bms->sm_fault_code == 0)
+			bms_set_state(bms, BMS_POWERON_STATE);
+	}
+}
+
 static void canid_check(struct bms_t *bms)
 {
 	static bool is_checked = false;
@@ -113,6 +169,7 @@ static void bms_poweron_anim_run(void *obj)
 		bms_set_state(bms, BMS_POWERON_STATE);
 	}
 }
+
 static void bms_poweron_entry(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
@@ -137,6 +194,53 @@ static void bms_poweron_run(void *obj)
 		bms->sm_poweron_idle_tick = 0;
 	}
 
+	fault_check(bms);
+	runtime(bms);
+	canid_check(bms);
+}
+
+static void bms_fault_entry(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	LOG_DBG("%s", __func__);
+
+	led_display_soc(0);
+	bms->sm_fault_code_anim = bms->sm_fault_code;
+	bms->sm_fault_code_anim_tick = 0;
+	bms_set_frequency(bms, 10);
+}
+
+static void bms_fault_run(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+
+	if (bms->sm_fault_code_anim == 0) {
+		if (bms->sm_fault_code_anim_tick++ > 20) {
+			bms->sm_fault_code_anim = bms->sm_fault_code;
+			bms->sm_fault_code_anim_tick = 0;
+			led_display_soc(0);
+		}
+	} else {
+		if (bms->sm_fault_code_anim) {
+			if (bms->sm_fault_code_anim_tick == 1) {
+				led_set_state(3, true);
+			} else if (bms->sm_fault_code_anim_tick == 5) {
+				led_set_state(3, false);
+			} else if (bms->sm_fault_code_anim_tick == 9) {
+				bms->sm_fault_code_anim--;
+				bms->sm_fault_code_anim_tick = 0;
+			}
+			bms->sm_fault_code_anim_tick++;
+		} else {
+			bms->sm_fault_code_anim_tick = 0;
+		}
+	}
+	led_set_toggle(0);
+	led_set_toggle(1);
+	led_set_toggle(2);
+
+	fault_check(bms);
 	runtime(bms);
 	canid_check(bms);
 }
@@ -164,6 +268,7 @@ static void bms_flash_run(void *obj)
 		if (tick++ >= MAX_FREQUENCY * 3) {
 			tick = 0;
 			soc = 100;
+			fault_check(bms);
 			bms_set_state(bms, BMS_POWERON_STATE);
 		} else {
 
@@ -172,6 +277,7 @@ static void bms_flash_run(void *obj)
 			soc = soc == 0 ? 100 : 0;
 		}
 	}
+
 	runtime(bms);
 	canid_check(bms);
 }
@@ -205,6 +311,7 @@ static const struct smf_state bms_states[] = {
 	[BMS_POWERON_ANIM_STATE] =
 		SMF_CREATE_STATE(bms_poweron_anim_entry, bms_poweron_anim_run, NULL),
 	[BMS_POWERON_STATE] = SMF_CREATE_STATE(bms_poweron_entry, bms_poweron_run, NULL),
+	[BMS_FAULT_STATE] = SMF_CREATE_STATE(bms_fault_entry, bms_fault_run, NULL),
 	[BMS_FLASH_STATE] = SMF_CREATE_STATE(bms_flash_entry, bms_flash_run, NULL),
 	[BMS_SHUTDOWN_STATE] = SMF_CREATE_STATE(bms_shutdown_entry, bms_shutdown_run, NULL),
 };

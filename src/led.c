@@ -47,6 +47,11 @@ void led_set_state(int idx, bool state)
 	}
 }
 
+void led_set_toggle(int idx)
+{
+	gpio_pin_toggle_dt(&leds[idx]);
+}
+
 void led_display_soc(int soc)
 {
 	soc = soc > 100 ? 100 : soc;
