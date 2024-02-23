@@ -22,6 +22,7 @@ enum {
 	CMD_CHG_MOS,	     // 充电mos控制
 	CMD_POWER_HOLD,	     // 保持上电
 	CMD_POWER_OFF,	     // 关机
+	CMS_SYNC_TIMESTAMP,
 
 	CMD_RECOVERY = 0x58,
 	CMD_UPGRADE_REQUST,
@@ -42,6 +43,8 @@ enum {
 	CMD_FACTORY_MODE,
 	CMD_STATION_READ,
 	CMD_STATION_WRITE,
+	CMD_STORE_READ_ALL,
+	CMD_STORE_READ_END,
 };
 
 void can_init(struct bms_t *bms);

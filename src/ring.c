@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#define LOG_LEVEL CONFIG_BMS_DDT_LOG_LEVEL
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(ring);
+
 void ring_init(struct ring_buf *rb, int size, int element_size)
 {
 	rb->buffer = (unsigned char *)k_malloc(size * element_size);
@@ -37,6 +41,7 @@ void ring_write(struct ring_buf *rb, void *data)
 
 	int next = (rb->tail + 1) % rb->size;
 	if (next == rb->head) {
+		LOG_ERR("ring full");
 		return;
 	}
 

@@ -85,8 +85,8 @@ void bms_update(const struct device *dev)
 
 	make_pack_to_send(&m_bms, CMD_INFO_SEND, sizeof(afe_data->info),
 			  (uint8_t *)&afe_data->info);
-	// make_pack_to_send(&m_bms, CMD_AFE_SEND, sizeof(afe_data->raw), (uint8_t
-	// *)&afe_data->raw); data_print(dev);
+	make_pack_to_send(&m_bms, CMD_AFE_SEND, sizeof(afe_data->raw), (uint8_t *)&afe_data->raw);
+	// data_print(dev);
 }
 
 void main(void)

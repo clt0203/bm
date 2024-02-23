@@ -219,6 +219,26 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		jump_to_boot();
 		break;
 	}
+	case CMD_STORE_READ_ALL: {
+		struct afe_last_info info;
+		int count = strore_bms_info_get_count(bms);
+		int len = offsetof(struct afe_last_info, unuse) -
+			  offsetof(struct afe_last_info, voltage);
+		for (int i = 0; i < count; i++) {
+			if (strore_bms_info_read_by_idx(bms, i, &info) == true)
+				make_pack_to_send(bms, cmd, len, (uint8_t *)&info.voltage);
+		}
+		make_pack_to_send(bms, CMD_STORE_READ_END, 0, 0);
+		break;
+	}
+	case CMS_SYNC_TIMESTAMP: {
+		if (len != 4) {
+			return;
+		}
+		memcpy(&bms->sync_timestamp, data, len);
+		make_pack_to_send(bms, cmd, len, data);
+		break;
+	}
 	default: {
 		data[0] = -1;
 		make_pack_to_send(bms, cmd, 1, data);
@@ -470,5 +490,5 @@ void can_init(struct bms_t *bms)
 	if (!rx_tid) {
 		LOG_ERR("ERROR spawning rx thread");
 	}
-	ring_init(&bms->can_tx_rb, sizeof(struct can_frame) * 5, sizeof(struct can_frame));
+	ring_init(&bms->can_tx_rb, sizeof(struct can_frame) * 10, sizeof(struct can_frame));
 }
