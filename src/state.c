@@ -78,6 +78,8 @@ static inline void fault_check(struct bms_t *bms)
 		} else {
 			bms->sm_fault_code = 0;
 		}
+	} else if (bms_info->uiPackStatus.bits.bAFE_ERR) {
+		bms->sm_fault_code = f_afe_err;
 	} else {
 		bms->sm_fault_code = 0;
 	}

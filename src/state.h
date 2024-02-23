@@ -44,6 +44,7 @@ enum fault_code {
 	f_otc,
 	f_utd,
 	f_otd,
+	f_afe_err,
 };
 
 enum bms_state_t {

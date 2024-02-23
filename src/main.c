@@ -114,8 +114,10 @@ void main(void)
 		if (bms_is_ready(bms_dev) == true)
 			break;
 		if (ready_tick++ == 1000) {
+			struct afe_sys_info *bms_info = &afe_data->info;
+			bms_info->uiPackStatus.bits.bAFE_ERR = 1;
 			LOG_ERR("bms is not ready");
-			power_switch(false);
+			break;
 		}
 		k_sleep(K_MSEC(1));
 	}
