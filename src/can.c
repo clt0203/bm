@@ -159,8 +159,10 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 	}
 	case CMD_FLAG_CALIBRATE: {
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+		struct afe_sys_info *bms_info = &afe_data->info;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
 		bms_cali->E2ucCalibrated = 0xaa;
+		bms_info->uiPackStatus.bits.bCAL = 1;
 		strore_bms_factory_write(bms);
 		make_pack_to_send(bms, CMD_FLAG_CALIBRATE, 1, data);
 		break;
