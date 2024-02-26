@@ -106,11 +106,13 @@ exit:
 	k_sem_give(&afe_data->info_lock);
 	LOG_INF("voltage:%d Temperature1:%d Temperature2:%d Temperature3:%d E2ulFCC:%d RC:%d "
 		"RSOC:%d "
-		"E2uiCycleCount:%d cc:%d dc:%d cell_diff_max:%d poweronCount:%d runtime:%d ff:%d",
+		"E2uiCycleCount:%d cc:%d dc:%d cell_diff_max:%d poweronCount:%d runtime:%d bat_s:%d"
+		" cc_mAs:%d soc_delta:%f flash_free:%d",
 		bms_info->voltage, bms_info->Temperature1, bms_info->Temperature2,
 		bms_info->Temperature3, bms_info->E2ulFCC, bms_info->RC, bms_info->RSOC,
 		bms_info->E2uiCycleCount, bms_info->charge_coulomb, bms_info->discharge_coulomb,
 		bms_info->cell_diff_max, bms_info->poweronCount + 1, bms_info->runtime,
+		bms_info->uiBatStatus.val, bms_info->coulomb_count_mAs, bms_info->soc_delta,
 		strore_bms_info_flash_free_count());
 	bms_info->runtime = 0;
 	flash_area_close(fap);
@@ -138,7 +140,10 @@ void strore_bms_info_write(struct bms_t *bms)
 	bms_last_info->RSOC = bms_info->RSOC;
 	bms_last_info->poweronCount += 1;
 	bms_last_info->E2uiCycleCount = bms_info->E2uiCycleCount;
+	bms_last_info->coulomb_count_mAs = bms_info->coulomb_count_mAs;
+	bms_last_info->soc_delta = bms_info->soc_delta;
 	bms_last_info->poweroff_ts = bms->sync_timestamp;
+
 	k_sem_give(&afe_data->info_lock);
 
 	if (bms_last_info->magic != AFE_LAST_INFO_MAGIC)
