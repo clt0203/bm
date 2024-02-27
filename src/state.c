@@ -35,6 +35,25 @@ static inline void runtime(struct bms_t *bms)
 	}
 }
 
+static inline void idle_check(struct bms_t *bms)
+{
+	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_sys_info *bms_info = &afe_data->info;
+	static int tick = 0;
+
+	tick += MAX_FREQUENCY / bms->sm_frequency;
+	if (tick >= MAX_FREQUENCY) {
+		tick -= MAX_FREQUENCY;
+		if (bms_info->CurCadc == 0) {
+			if (bms->sm_poweron_idle_tick++ > 60) {
+				bms_set_state(bms, BMS_SHUTDOWN_STATE);
+			}
+		} else {
+			bms->sm_poweron_idle_tick = 0;
+		}
+	}
+}
+
 static inline void fault_check(struct bms_t *bms)
 {
 	struct afe_ddt_data *afe_data = bms->dev->data;
@@ -55,29 +74,21 @@ static inline void fault_check(struct bms_t *bms)
 	} else if (bms_info->uiBatStatus.bits.bPF) {
 		bms->sm_fault_code = f_pf;
 	} else if (bms_info->uiBatStatus.bits.bUTC) {
-		if (bms_info->uiPackStatus.bits.bCHGING) {
+		if (bms_info->uiPackStatus.bits.bDSGING == 0) {
 			bms->sm_fault_code = f_utc;
 		} else {
 			bms->sm_fault_code = 0;
 		}
 	} else if (bms_info->uiBatStatus.bits.bOTC) {
-		if (bms_info->uiPackStatus.bits.bCHGING) {
+		if (bms_info->uiPackStatus.bits.bDSGING == 0) {
 			bms->sm_fault_code = f_otc;
 		} else {
 			bms->sm_fault_code = 0;
 		}
 	} else if (bms_info->uiBatStatus.bits.bUTD) {
-		if (bms_info->uiPackStatus.bits.bDSGING) {
-			bms->sm_fault_code = f_utd;
-		} else {
-			bms->sm_fault_code = 0;
-		}
+		bms->sm_fault_code = f_utd;
 	} else if (bms_info->uiBatStatus.bits.bOTD) {
-		if (bms_info->uiPackStatus.bits.bDSGING) {
-			bms->sm_fault_code = f_otd;
-		} else {
-			bms->sm_fault_code = 0;
-		}
+		bms->sm_fault_code = f_otd;
 	} else if (bms_info->uiPackStatus.bits.bAFE_ERR) {
 		bms->sm_fault_code = f_afe_err;
 	} else {
@@ -175,10 +186,16 @@ static void bms_poweron_anim_run(void *obj)
 static void bms_poweron_entry(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
+	struct afe_ddt_data *afe_data = bms->dev->data;
 
 	LOG_DBG("%s", __func__);
 
 	bms_set_frequency(bms, 1);
+
+	if (afe_data->info.RSOC <= 10 && afe_data->info.uiPackStatus.bits.bCHGING == 0) {
+		bms->sm_no_save = true;
+		bms_set_state(bms, BMS_SHUTDOWN_STATE);
+	}
 }
 
 static void bms_poweron_run(void *obj)
@@ -188,14 +205,49 @@ static void bms_poweron_run(void *obj)
 	struct afe_sys_info *bms_info = &afe_data->info;
 
 	led_display_soc(afe_data->info.RSOC);
-	if (bms_info->CurCadc == 0) {
-		if (bms->sm_poweron_idle_tick++ > 60) {
-			bms_set_state(bms, BMS_SHUTDOWN_STATE);
-		}
-	} else {
-		bms->sm_poweron_idle_tick = 0;
+	if (bms_info->uiPackStatus.bits.bCHGING) {
+		bms_set_state(bms, BMS_CHARGING_STATE);
 	}
 
+	idle_check(bms);
+	fault_check(bms);
+	runtime(bms);
+	canid_check(bms);
+}
+
+static void bms_charging_entry(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+	bms->sm_charging_anim = 0;
+	LOG_DBG("%s", __func__);
+
+	bms_set_frequency(bms, 40);
+}
+
+static void bms_charging_run(void *obj)
+{
+	struct bms_t *bms = (struct bms_t *)obj;
+	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_sys_info *bms_info = &afe_data->info;
+	uint8_t anim_range[] = {32, 54, 76, 100};
+	uint8_t anim_soc = 32;
+	for (int i = 0; i < sizeof(anim_range); i++) {
+		if (bms_info->RSOC <= anim_range[i]) {
+			anim_soc = anim_range[i];
+			break;
+		}
+	}
+
+	led_display_soc(bms->sm_charging_anim);
+
+	if (++bms->sm_charging_anim > anim_soc)
+		bms->sm_charging_anim = 0;
+
+	if (bms_info->uiPackStatus.bits.bCHGING == 0) {
+		bms_set_state(bms, BMS_POWERON_STATE);
+	}
+
+	idle_check(bms);
 	fault_check(bms);
 	runtime(bms);
 	canid_check(bms);
@@ -242,6 +294,7 @@ static void bms_fault_run(void *obj)
 	led_set_toggle(1);
 	led_set_toggle(2);
 
+	idle_check(bms);
 	fault_check(bms);
 	runtime(bms);
 	canid_check(bms);
@@ -260,7 +313,7 @@ static void bms_flash_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
 
-	static int soc = 100, tick = 0;
+	static int soc = 0, tick = 0;
 	if (bms->sm_flash_click) {
 		tick = 0;
 		soc = 100;
@@ -269,7 +322,7 @@ static void bms_flash_run(void *obj)
 		tick += MAX_FREQUENCY / bms->sm_frequency;
 		if (tick++ >= MAX_FREQUENCY * 3) {
 			tick = 0;
-			soc = 100;
+			soc = 0;
 			fault_check(bms);
 			bms_set_state(bms, BMS_POWERON_STATE);
 		} else {
@@ -280,6 +333,7 @@ static void bms_flash_run(void *obj)
 		}
 	}
 
+	idle_check(bms);
 	runtime(bms);
 	canid_check(bms);
 }
@@ -300,7 +354,8 @@ static void bms_shutdown_run(void *obj)
 		bms_chgmos_opt(bms->dev, false);
 		bms_dsgmos_opt(bms->dev, false);
 	} else if (soc == 0) {
-		strore_bms_info_write(bms);
+		if (bms->sm_no_save == false)
+			strore_bms_info_write(bms);
 	} else if (soc == -10) // delay 100ms to shutdown
 	{
 		power_switch(false);
@@ -313,6 +368,7 @@ static const struct smf_state bms_states[] = {
 	[BMS_POWERON_ANIM_STATE] =
 		SMF_CREATE_STATE(bms_poweron_anim_entry, bms_poweron_anim_run, NULL),
 	[BMS_POWERON_STATE] = SMF_CREATE_STATE(bms_poweron_entry, bms_poweron_run, NULL),
+	[BMS_CHARGING_STATE] = SMF_CREATE_STATE(bms_charging_entry, bms_charging_run, NULL),
 	[BMS_FAULT_STATE] = SMF_CREATE_STATE(bms_fault_entry, bms_fault_run, NULL),
 	[BMS_FLASH_STATE] = SMF_CREATE_STATE(bms_flash_entry, bms_flash_run, NULL),
 	[BMS_SHUTDOWN_STATE] = SMF_CREATE_STATE(bms_shutdown_entry, bms_shutdown_run, NULL),

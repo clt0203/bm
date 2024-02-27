@@ -30,6 +30,8 @@ struct bms_t {
 	uint8_t sm_fault_code;
 	uint8_t sm_fault_code_anim;
 	uint8_t sm_fault_code_anim_tick;
+	uint8_t sm_charging_anim;
+	bool sm_no_save;
 };
 
 enum fault_code {
@@ -51,6 +53,7 @@ enum bms_state_t {
 	BMS_INIT_STATE,
 	BMS_POWERON_ANIM_STATE,
 	BMS_POWERON_STATE,
+	BMS_CHARGING_STATE,
 	BMS_FAULT_STATE,
 	BMS_FLASH_STATE,
 	BMS_SHUTDOWN_STATE,
