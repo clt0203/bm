@@ -56,7 +56,7 @@ const struct device *bms_dev = DEVICE_DT_GET(DT_ALIAS(ddt_afe));
 // data->info.pack_stat.bits.low_vol_deny_chg,
 // data->info.pack_stat.bits.dsging, data->info.pack_stat.bits.chging,
 // data->info.pack_stat.bits.full_charge, data->info.pack_stat.bits.full_discharge,
-// data->info.pack_stat.bits.full_charge_update, data->info.pack_stat.bits.bCAL,
+// data->info.pack_stat.bits.full_charge_update, data->info.pack_stat.bits.cali,
 // data->info.pack_stat.bits.afe_err, data->info.bat_stat.bits.high_vol,
 // data->info.bat_stat.bits.low_vol, data->info.bat_stat.bits.dischg_over_cur1,
 // data->info.bat_stat.bits.dischg_over_cur2, data->info.bat_stat.bits.chg_over_cur,

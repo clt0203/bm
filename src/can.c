@@ -172,7 +172,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		struct afe_sys_info *bms_info = &afe_data->info;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
 		bms_cali->calibrated = 0xaa;
-		bms_info->pack_stat.bits.bCAL = 1;
+		bms_info->pack_stat.bits.cali = 1;
 		strore_bms_factory_write(bms);
 		make_pack_to_send(bms, CMD_FLAG_CALIBRATE, 1, data);
 		break;

@@ -215,7 +215,7 @@ static void strore_bms_factory_read(struct bms_t *bms)
 	if (bms_cali->calibrated != 0xaa) {
 		memset(bms_cali, 0, sizeof(struct afe_calibrate));
 	} else {
-		bms_info->pack_stat.bits.bCAL = 1;
+		bms_info->pack_stat.bits.cali = 1;
 	}
 	flash_area_close(fap);
 }
