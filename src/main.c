@@ -15,6 +15,7 @@
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/kernel.h>
 
+#include <app_version.h>
 #include <battery_manager_system/ddt_bms.h>
 #include <battery_manager_system/drivers/battery/battery.h>
 #include <battery_manager_system/drivers/core/algorithms.h>
@@ -92,10 +93,11 @@ void main(void)
 {
 	uint32_t ready_tick = 0;
 	int normal_run_tick = 0;
+	m_bms.dev = bms_dev;
 	struct afe_ddt_data *data = (struct afe_ddt_data *)m_bms.dev->data;
+	strcpy(data->info.version, APP_VERSION_STRING);
 
 	wdt_init();
-	m_bms.dev = bms_dev;
 
 	hwinfo_get_device_id((uint8_t *)&m_bms.uuid, sizeof(m_bms.uuid));
 	strore_init(&m_bms);

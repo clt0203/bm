@@ -41,7 +41,7 @@ int ring_write(struct ring_buf *rb, void *data)
 
 	int next = (rb->tail + 1) % rb->size;
 	if (next == rb->head) {
-		LOG_ERR("ring full");
+		// LOG_ERR("ring full");
 		return -1;
 	}
 
