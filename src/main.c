@@ -31,7 +31,7 @@ const struct device *bms_dev = DEVICE_DT_GET(DT_ALIAS(ddt_afe));
 
 // void data_print(const struct device *dev)
 // {
-// 	struct afe_ddt_data *afe_data = dev->data;
+// 	struct afe_ddt_data *data = dev->data;
 // 	static char str[512];
 // 	snprintf(str, sizeof(str),
 // 		 "info [cell(%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)] v:%d c:%d "
@@ -40,52 +40,51 @@ const struct device *bms_dev = DEVICE_DT_GET(DT_ALIAS(ddt_afe));
 // 		 "err:%d) "
 // 		 "bat_statue(hv:%d lv:%d ocd1:%d ocd2:%d occ:%d sc:%d pf:%d utc:%d otc:%d utd:%d "
 // 		 "otd:%d) bal:%04x res:%d",
-// 		 afe_data->info.VCell[0], afe_data->info.VCell[1], afe_data->info.VCell[2],
-// 		 afe_data->info.VCell[3], afe_data->info.VCell[4], afe_data->info.VCell[5],
-// 		 afe_data->info.VCell[6], afe_data->info.VCell[7], afe_data->info.VCell[8],
-// 		 afe_data->info.VCell[9], afe_data->info.VCell[10], afe_data->info.VCell[11],
-// 		 afe_data->info.VCell[12], afe_data->info.VCell[13], afe_data->info.VCell[14],
-// 		 afe_data->info.VCell[15], afe_data->info.Voltage, afe_data->info.CurCadc,
-// 		 afe_data->info.Temperature1, afe_data->info.Temperature2,
-// 		 afe_data->info.Temperature3, 1, afe_data->info.E2ulFCC, afe_data->info.RC,
-// 		 afe_data->info.RSOC, afe_data->info.E2uiCycleCount,
-// 		 afe_data->info.uiPackConfig.bits.bCHGEnd, afe_data->info.uiPackConfig.bits.bDSGEnd,
-// 		 afe_data->info.uiPackStatus.bits.bDSG_FET,
-// 		 afe_data->info.uiPackStatus.bits.bCHG_FET,
-// 		 afe_data->info.uiPackStatus.bits.bPCHG_FET, afe_data->info.uiPackStatus.bits.bL0V,
-// 		 afe_data->info.uiPackStatus.bits.bDSGING, afe_data->info.uiPackStatus.bits.bCHGING,
-// 		 afe_data->info.uiPackStatus.bits.bFC, afe_data->info.uiPackStatus.bits.bFD,
-// 		 afe_data->info.uiPackStatus.bits.bVDQ, afe_data->info.uiPackStatus.bits.bCAL,
-// 		 afe_data->info.uiPackStatus.bits.bAFE_ERR, afe_data->info.uiBatStatus.bits.bHV,
-// 		 afe_data->info.uiBatStatus.bits.bLV, afe_data->info.uiBatStatus.bits.bOCD1,
-// 		 afe_data->info.uiBatStatus.bits.bOCD2, afe_data->info.uiBatStatus.bits.bOCC,
-// 		 afe_data->info.uiBatStatus.bits.bSC, afe_data->info.uiBatStatus.bits.bPF,
-// 		 afe_data->info.uiBatStatus.bits.bUTC, afe_data->info.uiBatStatus.bits.bOTC,
-// 		 afe_data->info.uiBatStatus.bits.bUTD, afe_data->info.uiBatStatus.bits.bOTD,
-// 		 afe_data->info.Balance, afe_data->info.batIDRes);
-// 	LOG_DBG("%s", str);
+// 		 data->info.cell_vol[0], data->info.cell_vol[1], data->info.cell_vol[2],
+// 		 data->info.cell_vol[3], data->info.cell_vol[4], data->info.cell_vol[5],
+// 		 data->info.cell_vol[6], data->info.cell_vol[7], data->info.cell_vol[8],
+// 		 data->info.cell_vol[9], data->info.cell_vol[10], data->info.cell_vol[11],
+// 		 data->info.cell_vol[12], data->info.cell_vol[13], data->info.cell_vol[14],
+// 		 data->info.cell_vol[15], data->info.voltage, data->info.current,
+// 		 data->info.temperature1, data->info.temperature2,
+// 		 data->info.temperature3, 1, data->info.full_charge_coulomb,
+// data->info.remain_coulomb, 		 data->info.remain_soc, data->info.cycle_count,
+// 		 data->info.pack_cfg.bits.chg_end, data->info.pack_cfg.bits.dsg_end,
+// 		 data->info.pack_stat.bits.dsg_mos,
+// 		 data->info.pack_stat.bits.chg_mos,
+// 		 data->info.pack_stat.bits.pchg_mos,
+// data->info.pack_stat.bits.low_vol_deny_chg,
+// data->info.pack_stat.bits.dsging, data->info.pack_stat.bits.chging,
+// data->info.pack_stat.bits.full_charge, data->info.pack_stat.bits.full_discharge,
+// data->info.pack_stat.bits.full_charge_update, data->info.pack_stat.bits.bCAL,
+// data->info.pack_stat.bits.afe_err, data->info.bat_stat.bits.high_vol,
+// data->info.bat_stat.bits.low_vol, data->info.bat_stat.bits.dischg_over_cur1,
+// data->info.bat_stat.bits.dischg_over_cur2, data->info.bat_stat.bits.chg_over_cur,
+// data->info.bat_stat.bits.short_cur, data->info.bat_stat.bits.sec_protect,
+// data->info.bat_stat.bits.charge_low_temp, data->info.bat_stat.bits.charge_over_temp,
+// data->info.bat_stat.bits.discharge_low_temp, data->info.bat_stat.bits.discharge_over_temp,
+// data->info.balance, data->info.bat_id_res); 	LOG_DBG("%s", str);
 
 // 	snprintf(str, sizeof(str),
 // 		 "afe-raw [temp:%d,%d,%d cur:%d "
 // 		 "cell(%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d) "
 // 		 "cadc:%d]",
-// 		 afe_data->raw.Temp1, afe_data->raw.Temp2, afe_data->raw.Temp3, afe_data->raw.Cur1,
-// 		 afe_data->raw.Cell[0], afe_data->raw.Cell[1], afe_data->raw.Cell[2],
-// 		 afe_data->raw.Cell[3], afe_data->raw.Cell[4], afe_data->raw.Cell[5],
-// 		 afe_data->raw.Cell[6], afe_data->raw.Cell[7], afe_data->raw.Cell[8],
-// 		 afe_data->raw.Cell[9], afe_data->raw.Cell[10], afe_data->raw.Cell[11],
-// 		 afe_data->raw.Cell[12], afe_data->raw.Cell[13], afe_data->raw.Cell[14],
-// 		 afe_data->raw.Cell[15], afe_data->raw.Cadc);
+// 		 data->raw.temp1, data->raw.temp2, data->raw.temp3, data->raw.cur,
+// 		 data->raw.cell[0], data->raw.cell[1], data->raw.cell[2],
+// 		 data->raw.cell[3], data->raw.cell[4], data->raw.cell[5],
+// 		 data->raw.cell[6], data->raw.cell[7], data->raw.cell[8],
+// 		 data->raw.cell[9], data->raw.cell[10], data->raw.cell[11],
+// 		 data->raw.cell[12], data->raw.cell[13], data->raw.cell[14],
+// 		 data->raw.cell[15], data->raw.cadc);
 // 	LOG_DBG("%s\r", str);
 // }
 
 void bms_update(const struct device *dev)
 {
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)m_bms.dev->data;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)m_bms.dev->data;
 
-	make_pack_to_send(&m_bms, CMD_INFO_SEND, sizeof(afe_data->info),
-			  (uint8_t *)&afe_data->info);
-	make_pack_to_send(&m_bms, CMD_AFE_SEND, sizeof(afe_data->raw), (uint8_t *)&afe_data->raw);
+	make_pack_to_send(&m_bms, CMD_INFO_SEND, sizeof(data->info), (uint8_t *)&data->info);
+	make_pack_to_send(&m_bms, CMD_AFE_SEND, sizeof(data->raw), (uint8_t *)&data->raw);
 	// data_print(dev);
 }
 
@@ -93,7 +92,7 @@ void main(void)
 {
 	uint32_t ready_tick = 0;
 	int normal_run_tick = 0;
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)m_bms.dev->data;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)m_bms.dev->data;
 
 	wdt_init();
 	m_bms.dev = bms_dev;
@@ -102,7 +101,7 @@ void main(void)
 	strore_init(&m_bms);
 	bms_algo_init(m_bms.dev);
 
-	led_display_soc(afe_data->info.RSOC);
+	led_display_soc(data->info.remain_soc);
 	LOG_INF("uuid:%08x-%08x-%08x", m_bms.uuid[0], m_bms.uuid[1], m_bms.uuid[2]);
 
 	bms_sm_init(&m_bms, BMS_INIT_STATE);
@@ -114,8 +113,8 @@ void main(void)
 		if (bms_is_ready(bms_dev) == true)
 			break;
 		if (ready_tick++ == 1000) {
-			struct afe_sys_info *bms_info = &afe_data->info;
-			bms_info->uiPackStatus.bits.bAFE_ERR = 1;
+			struct afe_sys_info *bms_info = &data->info;
+			bms_info->pack_stat.bits.afe_err = 1;
 			LOG_ERR("bms is not ready");
 			break;
 		}

@@ -48,4 +48,4 @@ enum {
 };
 
 void can_init(struct bms_t *bms);
-void make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *data);
+int make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *data);

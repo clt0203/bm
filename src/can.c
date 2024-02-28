@@ -80,12 +80,13 @@ typedef struct {
 } S_CAN_N;
 S_CAN_N CanPackN;
 
-void make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *data)
+int make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *data)
 {
 	uint8_t seg = 0;
 	uint8_t lenTemp = len;
 	struct can_frame frame = {0};
 	int canid = bms->can_id;
+	int rst = 0, retry;
 
 	frame.flags = CAN_FRAME_IDE;
 	do {
@@ -121,15 +122,24 @@ void make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *da
 			lenTemp = 0;
 		// LOG_DBG("cmd:%x,canid:%x,packn:%d,packflag:%d\r\n", cmd_r(frame.id),
 		// 	canid_r(frame.id), packn_r(frame.id), packflag_r(frame.id));
-		ring_write(&bms->can_tx_rb, &frame);
+		rst = ring_write(&bms->can_tx_rb, &frame);
+		if (rst != 0) {
+			retry = 3;
+			do {
+				k_sleep(K_MSEC(1));
+				ring_write(&bms->can_tx_rb, &frame);
+			} while (retry--);
+		};
 	} while (lenTemp);
+	return 0;
 }
 
 static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned short cmd, int len,
 			    unsigned char *data)
 {
-
+#ifdef CONFIG_DEBUG
 	LOG_DBG("cmd:0x%02x len:%d ", cmd, len);
+#endif
 	switch (cmd) {
 	// case CMD_ID:
 	// 	struct boot_arg arg;
@@ -161,8 +171,8 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 		struct afe_sys_info *bms_info = &afe_data->info;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
-		bms_cali->E2ucCalibrated = 0xaa;
-		bms_info->uiPackStatus.bits.bCAL = 1;
+		bms_cali->calibrated = 0xaa;
+		bms_info->pack_stat.bits.bCAL = 1;
 		strore_bms_factory_write(bms);
 		make_pack_to_send(bms, CMD_FLAG_CALIBRATE, 1, data);
 		break;
@@ -170,25 +180,25 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 	case CMD_VOL_CALIBRATE: {
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
-		memcpy(&bms_cali->E2uiVPackGain, data, sizeof(bms_cali->E2uiVPackGain));
-		make_pack_to_send(bms, CMD_VOL_CALIBRATE, sizeof(bms_cali->E2uiVPackGain),
-				  (uint8_t *)&bms_cali->E2uiVPackGain);
+		memcpy(&bms_cali->vol_pack_gain, data, sizeof(bms_cali->vol_pack_gain));
+		make_pack_to_send(bms, CMD_VOL_CALIBRATE, sizeof(bms_cali->vol_pack_gain),
+				  (uint8_t *)&bms_cali->vol_pack_gain);
 		break;
 	}
 	case CMD_0_CUR_CALIBRATE: {
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
-		memcpy(&bms_cali->E2siCadcZero, data, sizeof(bms_cali->E2siCadcZero));
-		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->E2siCadcZero),
-				  (uint8_t *)&bms_cali->E2siCadcZero);
+		memcpy(&bms_cali->cadc_zero, data, sizeof(bms_cali->cadc_zero));
+		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->cadc_zero),
+				  (uint8_t *)&bms_cali->cadc_zero);
 		break;
 	}
 	case CMD_CUR_CALIBRATE: {
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
-		memcpy(&bms_cali->E2siCadcGain, data, sizeof(bms_cali->E2siCadcGain));
-		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->E2siCadcGain),
-				  (uint8_t *)&bms_cali->E2siCadcGain);
+		memcpy(&bms_cali->cadc_gain, data, sizeof(bms_cali->cadc_gain));
+		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->cadc_gain),
+				  (uint8_t *)&bms_cali->cadc_gain);
 		break;
 	}
 	case CMD_TMP_CALIBRATE: {
@@ -197,10 +207,10 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		struct afe_sys_info *bms_info = &afe_data->info;
 		int extTemp;
 		memcpy(&extTemp, data, len);
-		memcpy(&bms_cali->E2siCadcGain, data, sizeof(bms_cali->E2siCadcGain));
-		bms_cali->E2siTempe1Offset = extTemp - bms_info->Temperature1;
-		bms_cali->E2siTempe2Offset = extTemp - bms_info->Temperature2;
-		bms_cali->E2siTempe3Offset = extTemp - bms_info->Temperature3;
+		memcpy(&bms_cali->cadc_gain, data, sizeof(bms_cali->cadc_gain));
+		bms_cali->temp1_offs = extTemp - bms_info->temperature1;
+		bms_cali->temp2_offs = extTemp - bms_info->temperature2;
+		bms_cali->temp3_offs = extTemp - bms_info->temperature3;
 		make_pack_to_send(bms, CMD_TMP_CALIBRATE, len, data);
 		break;
 	}
@@ -399,32 +409,32 @@ static void canid_update_thread(void *arg1, void *arg2, void *arg3)
 	ARG_UNUSED(arg2);
 	ARG_UNUSED(arg3);
 	struct bms_t *bms = (struct bms_t *)arg1;
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_sys_info *bms_info = &afe_data->info;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_sys_info *bms_info = &data->info;
 #define ONLINE_VALID_TICK  10
 #define OFFLINE_VALID_TICK 80
 	int online_tick = 0;
 	int offline_tick = 0;
 
 	while (1) {
-		bms_info->batIDRes = canid_adc_get();
+		bms_info->bat_id_res = canid_adc_get();
 
-		if (BETWEEN(bms_info->batIDRes, 0, 20000)) {
+		if (BETWEEN(bms_info->bat_id_res, 0, 20000)) {
 			if (online_tick++ > ONLINE_VALID_TICK)
 				bms->can_id = CANID_LEFT;
 			offline_tick = 0;
 			upate_filter(bms->can_id);
-		} else if (BETWEEN(bms_info->batIDRes, 90000, 110000)) {
+		} else if (BETWEEN(bms_info->bat_id_res, 90000, 110000)) {
 			if (online_tick++ > ONLINE_VALID_TICK)
 				bms->can_id = CANID_RIGHT;
 			offline_tick = 0;
 			upate_filter(bms->can_id);
-		} else if (BETWEEN(bms_info->batIDRes, 20000, 40000)) {
+		} else if (BETWEEN(bms_info->bat_id_res, 20000, 40000)) {
 			if (online_tick++ > ONLINE_VALID_TICK)
 				bms->can_id = CANID_CHARGER;
 			offline_tick = 0;
 			upate_filter(bms->can_id);
-		} else if (BETWEEN(bms_info->batIDRes, 40000, 60000)) {
+		} else if (BETWEEN(bms_info->bat_id_res, 40000, 60000)) {
 			if (online_tick++ > ONLINE_VALID_TICK)
 				bms->can_id = CANID_FACTORY;
 			offline_tick = 0;
@@ -447,12 +457,12 @@ static void canid_update_thread(void *arg1, void *arg2, void *arg3)
 
 void can_init(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_sys_info *bms_info = &afe_data->info;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_sys_info *bms_info = &data->info;
 	int ret;
 	k_tid_t rx_tid;
 
-	bms_info->batIDRes = CANID_UNKNOWM;
+	bms_info->bat_id_res = CANID_UNKNOWM;
 	bms->can_id = CANID_UNKNOWM;
 
 	ret = adc_channel_setup_dt(&canid_adc_dt);

@@ -73,12 +73,12 @@ int strore_bms_info_get_count(struct bms_t *bms)
 
 static void strore_bms_info_read(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_last_info *bms_last_info = &afe_data->last_info;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_last_info *bms_last_info = &data->last_info;
 	const struct flash_area *fap;
 	struct flash_sector bms_info_sector;
 	int sec_cnt = 1;
-	k_sem_take(&afe_data->info_lock, K_FOREVER);
+	k_sem_take(&data->info_lock, K_FOREVER);
 
 	memset((void *)bms_last_info, 0, sizeof(struct afe_last_info));
 
@@ -103,28 +103,31 @@ static void strore_bms_info_read(struct bms_t *bms)
 	}
 
 exit:
-	k_sem_give(&afe_data->info_lock);
-	LOG_INF("voltage:%d Temperature1:%d Temperature2:%d Temperature3:%d E2ulFCC:%d RC:%d "
-		"RSOC:%d "
-		"E2uiCycleCount:%d cc:%d dc:%d cell_diff_max:%d poweronCount:%d runtime:%d bat_s:%d"
-		" cc_mAs:%d soc_delta:%f full_d:%d full_c%d flash_free:%d",
-		bms_last_info->voltage, bms_last_info->Temperature1, bms_last_info->Temperature2,
-		bms_last_info->Temperature3, bms_last_info->E2ulFCC, bms_last_info->RC,
-		bms_last_info->RSOC, bms_last_info->E2uiCycleCount, bms_last_info->charge_coulomb,
+	k_sem_give(&data->info_lock);
+	LOG_DBG("voltage:%d temperature1:%d temperature2:%d temperature3:%d full_charge_coulomb:%d "
+		"RC:%d "
+		"remain_soc:%d "
+		"cycle_count:%d cc:%d dc:%d cell_diff_max:%d poweronCount:%d runtime:%d bat_s:%d"
+		" cc_mAs:%d soc_delta:%f full_d:%d full_c%d poweroff_ts:%d flash_free:%d",
+		bms_last_info->voltage, bms_last_info->temperature1, bms_last_info->temperature2,
+		bms_last_info->temperature3, bms_last_info->full_charge_coulomb,
+		bms_last_info->remain_coulomb, bms_last_info->remain_soc,
+		bms_last_info->cycle_count, bms_last_info->charge_coulomb,
 		bms_last_info->discharge_coulomb, bms_last_info->cell_diff_max,
 		bms_last_info->poweronCount + 1, bms_last_info->runtime,
-		bms_last_info->uiBatStatus.val, bms_last_info->coulomb_count_mAs,
-		bms_last_info->soc_delta, bms_last_info->uiPackStatus.bits.bFD,
-		bms_last_info->uiPackStatus.bits.bFC, strore_bms_info_flash_free_count());
+		bms_last_info->bat_stat.val, bms_last_info->coulomb_count_mAs,
+		bms_last_info->soc_delta, bms_last_info->pack_stat.bits.full_discharge,
+		bms_last_info->pack_stat.bits.full_charge, bms_last_info->poweroff_ts,
+		strore_bms_info_flash_free_count());
 	bms_last_info->runtime = 0;
 	flash_area_close(fap);
 }
 
 void strore_bms_info_write(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_last_info *bms_last_info = &afe_data->last_info;
-	struct afe_sys_info *bms_info = &afe_data->info;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_last_info *bms_last_info = &data->last_info;
+	struct afe_sys_info *bms_info = &data->info;
 	const struct flash_area *fap, *backup_fap;
 	struct flash_sector sector, backup_sector;
 	int sec_cnt = 1;
@@ -132,32 +135,32 @@ void strore_bms_info_write(struct bms_t *bms)
 	int rst = 0, retry = 3;
 	uint32_t temp[4];
 
-	k_sem_take(&afe_data->info_lock, K_FOREVER);
-	bms_last_info->voltage = bms_info->Voltage;
-	bms_last_info->Temperature1 = bms_info->Temperature1;
-	bms_last_info->Temperature2 = bms_info->Temperature2;
-	bms_last_info->Temperature3 = bms_info->Temperature3;
-	bms_last_info->E2ulFCC = bms_info->E2ulFCC;
-	bms_last_info->RC = bms_info->RC;
-	bms_last_info->RSOC = bms_info->RSOC;
+	k_sem_take(&data->info_lock, K_FOREVER);
+	bms_last_info->voltage = bms_info->voltage;
+	bms_last_info->temperature1 = bms_info->temperature1;
+	bms_last_info->temperature2 = bms_info->temperature2;
+	bms_last_info->temperature3 = bms_info->temperature3;
+	bms_last_info->full_charge_coulomb = bms_info->full_charge_coulomb;
+	bms_last_info->remain_coulomb = bms_info->remain_coulomb;
+	bms_last_info->remain_soc = bms_info->remain_soc;
 	bms_last_info->poweronCount += 1;
-	bms_last_info->E2uiCycleCount = bms_info->E2uiCycleCount;
+	bms_last_info->cycle_count = bms_info->cycle_count;
 	bms_last_info->coulomb_count_mAs = bms_info->coulomb_count_mAs;
 	bms_last_info->soc_delta = bms_info->soc_delta;
 	bms_last_info->poweroff_ts = bms->sync_timestamp;
-	bms_last_info->uiPackStatus.bits.bFD = bms_info->uiPackStatus.bits.bFD;
-	bms_last_info->uiPackStatus.bits.bFC = bms_info->uiPackStatus.bits.bFC;
+	bms_last_info->pack_stat.bits.full_discharge = bms_info->pack_stat.bits.full_discharge;
+	bms_last_info->pack_stat.bits.full_charge = bms_info->pack_stat.bits.full_charge;
 
-	if (bms_last_info->charge_coulomb >= bms_info->E2ulFCC &&
-	    bms_last_info->discharge_coulomb >= bms_info->E2ulFCC) {
+	if (bms_last_info->charge_coulomb >= bms_info->full_charge_coulomb &&
+	    bms_last_info->discharge_coulomb >= bms_info->full_charge_coulomb) {
 
-		bms_last_info->charge_coulomb -= bms_info->E2ulFCC;
-		bms_last_info->discharge_coulomb -= bms_info->E2ulFCC;
+		bms_last_info->charge_coulomb -= bms_info->full_charge_coulomb;
+		bms_last_info->discharge_coulomb -= bms_info->full_charge_coulomb;
 
-		bms_last_info->E2uiCycleCount++;
+		bms_last_info->cycle_count++;
 	}
 
-	k_sem_give(&afe_data->info_lock);
+	k_sem_give(&data->info_lock);
 
 	if (bms_last_info->magic != AFE_LAST_INFO_MAGIC)
 		return;
@@ -190,9 +193,9 @@ void strore_bms_info_write(struct bms_t *bms)
 
 static void strore_bms_factory_read(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_sys_info *bms_info = &afe_data->info;
-	struct afe_calibrate *bms_cali = &afe_data->cali;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_sys_info *bms_info = &data->info;
+	struct afe_calibrate *bms_cali = &data->cali;
 	const struct flash_area *fap;
 	struct flash_sector sector;
 	int sec_cnt = 1;
@@ -203,24 +206,24 @@ static void strore_bms_factory_read(struct bms_t *bms)
 
 	flash_area_read(fap, 0, bms_cali, sizeof(struct afe_calibrate));
 
-	LOG_DBG("E2uiVPackGain:%d E2siCadcGain:%d E2siCadcZero:%d "
-		"E2siTempe1Offset:%d "
-		"E2siTempe2Offset:%d E2siTempe3Offset:%d E2ucCalibrated:%d",
-		bms_cali->E2uiVPackGain, bms_cali->E2siCadcGain, bms_cali->E2siCadcZero,
-		bms_cali->E2siTempe1Offset, bms_cali->E2siTempe2Offset, bms_cali->E2siTempe3Offset,
-		bms_cali->E2ucCalibrated);
-	if (bms_cali->E2ucCalibrated != 0xaa) {
+	LOG_DBG("vol_pack_gain:%d cadc_gain:%d cadc_zero:%d "
+		"temp1_offs:%d "
+		"temp2_offs:%d temp3_offs:%d calibrated:%d",
+		bms_cali->vol_pack_gain, bms_cali->cadc_gain, bms_cali->cadc_zero,
+		bms_cali->temp1_offs, bms_cali->temp2_offs, bms_cali->temp3_offs,
+		bms_cali->calibrated);
+	if (bms_cali->calibrated != 0xaa) {
 		memset(bms_cali, 0, sizeof(struct afe_calibrate));
 	} else {
-		bms_info->uiPackStatus.bits.bCAL = 1;
+		bms_info->pack_stat.bits.bCAL = 1;
 	}
 	flash_area_close(fap);
 }
 
 void strore_bms_factory_write(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-	struct afe_calibrate *bms_cali = &afe_data->cali;
+	struct afe_ddt_data *data = (struct afe_ddt_data *)bms->dev->data;
+	struct afe_calibrate *bms_cali = &data->cali;
 	const struct flash_area *fap;
 	struct flash_sector sector;
 	int sec_cnt = 1;
@@ -233,11 +236,11 @@ void strore_bms_factory_write(struct bms_t *bms)
 
 	flash_area_write(fap, 0, bms_cali, sizeof(struct afe_calibrate));
 
-	LOG_DBG("E2uiVPackGain:%d E2siCadcGain:%d E2siCadcZero:%d E2siTempe1Offset:%d "
-		"E2siTempe2Offset:%d E2siTempe3Offset:%d E2ucCalibrated:%d",
-		bms_cali->E2uiVPackGain, bms_cali->E2siCadcGain, bms_cali->E2siCadcZero,
-		bms_cali->E2siTempe1Offset, bms_cali->E2siTempe2Offset, bms_cali->E2siTempe3Offset,
-		bms_cali->E2ucCalibrated);
+	LOG_DBG("vol_pack_gain:%d cadc_gain:%d cadc_zero:%d temp1_offs:%d "
+		"temp2_offs:%d temp3_offs:%d calibrated:%d",
+		bms_cali->vol_pack_gain, bms_cali->cadc_gain, bms_cali->cadc_zero,
+		bms_cali->temp1_offs, bms_cali->temp2_offs, bms_cali->temp3_offs,
+		bms_cali->calibrated);
 
 	flash_area_close(fap);
 }

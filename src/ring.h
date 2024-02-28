@@ -13,5 +13,5 @@ struct ring_buf {
 };
 
 void ring_init(struct ring_buf *rb, int size, int element_size);
-void ring_write(struct ring_buf *rb, void *data);
+int ring_write(struct ring_buf *rb, void *data);
 int ring_read(struct ring_buf *rb, void *data);

@@ -35,14 +35,14 @@ int ring_read(struct ring_buf *rb, void *data)
 	return rb->element_size;
 };
 
-void ring_write(struct ring_buf *rb, void *data)
+int ring_write(struct ring_buf *rb, void *data)
 {
 	unsigned char *dest;
 
 	int next = (rb->tail + 1) % rb->size;
 	if (next == rb->head) {
 		LOG_ERR("ring full");
-		return;
+		return -1;
 	}
 
 	k_sem_take(&rb->lock, K_FOREVER);
@@ -52,4 +52,5 @@ void ring_write(struct ring_buf *rb, void *data)
 	rb->tail = next;
 
 	k_sem_give(&rb->lock);
+	return 0;
 };

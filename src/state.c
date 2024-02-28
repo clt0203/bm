@@ -24,8 +24,8 @@ static struct bms_work_t {
 
 static inline void runtime(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = bms->dev->data;
-	struct afe_last_info *bms_last_info = &afe_data->last_info;
+	struct afe_ddt_data *data = bms->dev->data;
+	struct afe_last_info *bms_last_info = &data->last_info;
 
 	static int tick = 0;
 	tick += MAX_FREQUENCY / bms->sm_frequency;
@@ -37,14 +37,14 @@ static inline void runtime(struct bms_t *bms)
 
 static inline void idle_check(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = bms->dev->data;
-	struct afe_sys_info *bms_info = &afe_data->info;
+	struct afe_ddt_data *data = bms->dev->data;
+	struct afe_sys_info *bms_info = &data->info;
 	static int tick = 0;
 
 	tick += MAX_FREQUENCY / bms->sm_frequency;
 	if (tick >= MAX_FREQUENCY) {
 		tick -= MAX_FREQUENCY;
-		if (bms_info->CurCadc == 0) {
+		if (bms_info->current == 0) {
 			if (bms->sm_poweron_idle_tick++ > 60) {
 				bms_set_state(bms, BMS_SHUTDOWN_STATE);
 			}
@@ -56,41 +56,45 @@ static inline void idle_check(struct bms_t *bms)
 
 static inline void fault_check(struct bms_t *bms)
 {
-	struct afe_ddt_data *afe_data = bms->dev->data;
-	struct afe_sys_info *bms_info = &afe_data->info;
+	struct afe_ddt_data *data = bms->dev->data;
+	struct afe_sys_info *bms_info = &data->info;
+	int max = data->info.cell_vol_max;
+	int min = data->info.cell_vol_min;
 
-	if (bms_info->uiBatStatus.bits.bHV) {
+	if (bms_info->bat_stat.bits.high_vol) {
 		bms->sm_fault_code = f_hv;
-	} else if (bms_info->uiBatStatus.bits.bLV) {
+	} else if (bms_info->bat_stat.bits.low_vol) {
 		bms->sm_fault_code = f_lv;
-	} else if (bms_info->uiBatStatus.bits.bOCD1) {
+	} else if (bms_info->bat_stat.bits.dischg_over_cur1) {
 		bms->sm_fault_code = f_ocd1;
-	} else if (bms_info->uiBatStatus.bits.bOCD2) {
+	} else if (bms_info->bat_stat.bits.dischg_over_cur2) {
 		bms->sm_fault_code = f_ocd2;
-	} else if (bms_info->uiBatStatus.bits.bOCC) {
+	} else if (bms_info->bat_stat.bits.chg_over_cur) {
 		bms->sm_fault_code = f_occ;
-	} else if (bms_info->uiBatStatus.bits.bSC) {
+	} else if (bms_info->bat_stat.bits.short_cur) {
 		bms->sm_fault_code = f_sc;
-	} else if (bms_info->uiBatStatus.bits.bPF) {
+	} else if (bms_info->bat_stat.bits.sec_protect) {
 		bms->sm_fault_code = f_pf;
-	} else if (bms_info->uiBatStatus.bits.bUTC) {
-		if (bms_info->uiPackStatus.bits.bDSGING == 0) {
+	} else if (bms_info->bat_stat.bits.charge_low_temp) {
+		if (bms_info->pack_stat.bits.dsging == 0) {
 			bms->sm_fault_code = f_utc;
 		} else {
 			bms->sm_fault_code = 0;
 		}
-	} else if (bms_info->uiBatStatus.bits.bOTC) {
-		if (bms_info->uiPackStatus.bits.bDSGING == 0) {
+	} else if (bms_info->bat_stat.bits.charge_over_temp) {
+		if (bms_info->pack_stat.bits.dsging == 0) {
 			bms->sm_fault_code = f_otc;
 		} else {
 			bms->sm_fault_code = 0;
 		}
-	} else if (bms_info->uiBatStatus.bits.bUTD) {
+	} else if (bms_info->bat_stat.bits.discharge_low_temp) {
 		bms->sm_fault_code = f_utd;
-	} else if (bms_info->uiBatStatus.bits.bOTD) {
+	} else if (bms_info->bat_stat.bits.discharge_over_temp) {
 		bms->sm_fault_code = f_otd;
-	} else if (bms_info->uiPackStatus.bits.bAFE_ERR) {
+	} else if (bms_info->pack_stat.bits.afe_err) {
 		bms->sm_fault_code = f_afe_err;
+	} else if (max - min > 500) {
+		bms->sm_fault_code = f_cell_diff;
 	} else {
 		bms->sm_fault_code = 0;
 	}
@@ -138,22 +142,22 @@ void bms_set_frequency(struct bms_t *bms, uint32_t frequency)
 static void bms_init_entry(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_ddt_data *data = bms->dev->data;
 
 	LOG_DBG("%s", __func__);
-	led_display_soc(afe_data->info.RSOC);
+	led_display_soc(data->info.remain_soc);
 	bms_set_frequency(bms, 1);
 }
 
 static void bms_init_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_ddt_data *data = bms->dev->data;
 
 	if (bms->sm_init_tick++ > 5)
 		power_switch(false);
 
-	led_display_soc(afe_data->info.RSOC);
+	led_display_soc(data->info.remain_soc);
 }
 
 static void bms_init_exit(void *obj)
@@ -186,26 +190,29 @@ static void bms_poweron_anim_run(void *obj)
 static void bms_poweron_entry(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-	struct afe_ddt_data *afe_data = bms->dev->data;
+	struct afe_ddt_data *data = bms->dev->data;
 
 	LOG_DBG("%s", __func__);
 
 	bms_set_frequency(bms, 1);
 
-	if (afe_data->info.RSOC <= 10 && afe_data->info.uiPackStatus.bits.bCHGING == 0) {
+	if (data->info.remain_soc <= 10 && data->info.pack_stat.bits.chging == 0) {
 		bms->sm_no_save = true;
 		bms_set_state(bms, BMS_SHUTDOWN_STATE);
+	} else {
+		bms_chgmos_opt(bms->dev, true);
+		bms_dsgmos_opt(bms->dev, true);
 	}
 }
 
 static void bms_poweron_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-	struct afe_ddt_data *afe_data = bms->dev->data;
-	struct afe_sys_info *bms_info = &afe_data->info;
+	struct afe_ddt_data *data = bms->dev->data;
+	struct afe_sys_info *bms_info = &data->info;
 
-	led_display_soc(afe_data->info.RSOC);
-	if (bms_info->uiPackStatus.bits.bCHGING) {
+	led_display_soc(data->info.remain_soc);
+	if (bms_info->pack_stat.bits.chging) {
 		bms_set_state(bms, BMS_CHARGING_STATE);
 	}
 
@@ -227,12 +234,12 @@ static void bms_charging_entry(void *obj)
 static void bms_charging_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-	struct afe_ddt_data *afe_data = bms->dev->data;
-	struct afe_sys_info *bms_info = &afe_data->info;
+	struct afe_ddt_data *data = bms->dev->data;
+	struct afe_sys_info *bms_info = &data->info;
 	uint8_t anim_range[] = {32, 54, 76, 100};
 	uint8_t anim_soc = 32;
 	for (int i = 0; i < sizeof(anim_range); i++) {
-		if (bms_info->RSOC <= anim_range[i]) {
+		if (bms_info->remain_soc <= anim_range[i]) {
 			anim_soc = anim_range[i];
 			break;
 		}
@@ -243,7 +250,7 @@ static void bms_charging_run(void *obj)
 	if (++bms->sm_charging_anim > anim_soc)
 		bms->sm_charging_anim = 0;
 
-	if (bms_info->uiPackStatus.bits.bCHGING == 0) {
+	if (bms_info->pack_stat.bits.chging == 0) {
 		bms_set_state(bms, BMS_POWERON_STATE);
 	}
 
@@ -263,6 +270,16 @@ static void bms_fault_entry(void *obj)
 	bms->sm_fault_code_anim = bms->sm_fault_code;
 	bms->sm_fault_code_anim_tick = 0;
 	bms_set_frequency(bms, 10);
+	if (bms->sm_fault_code == f_utc || bms->sm_fault_code == f_otc) {
+		bms_chgmos_opt(bms->dev, false);
+		bms_dsgmos_opt(bms->dev, true);
+	} else if (bms->sm_fault_code == f_utd || bms->sm_fault_code == f_otd) {
+		bms_chgmos_opt(bms->dev, false);
+		bms_dsgmos_opt(bms->dev, false);
+	} else {
+		bms_chgmos_opt(bms->dev, false);
+		bms_dsgmos_opt(bms->dev, false);
+	}
 }
 
 static void bms_fault_run(void *obj)
@@ -292,7 +309,7 @@ static void bms_fault_run(void *obj)
 	}
 	led_set_toggle(0);
 	led_set_toggle(1);
-	led_set_toggle(2);
+	// led_set_toggle(2);
 
 	idle_check(bms);
 	fault_check(bms);
