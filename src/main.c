@@ -84,7 +84,10 @@ void bms_update(const struct device *dev)
 {
 	struct afe_ddt_data *data = (struct afe_ddt_data *)m_bms.dev->data;
 
-	make_pack_to_send(&m_bms, CMD_INFO_SEND, sizeof(data->info), (uint8_t *)&data->info);
+	int len = offsetof(struct afe_sys_info, coulomb_count_mAs) -
+		  offsetof(struct afe_sys_info, cell_vol);
+
+	make_pack_to_send(&m_bms, CMD_INFO_SEND, len, (uint8_t *)&data->info);
 	make_pack_to_send(&m_bms, CMD_AFE_SEND, sizeof(data->raw), (uint8_t *)&data->raw);
 	// data_print(dev);
 }
