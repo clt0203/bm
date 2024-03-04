@@ -502,5 +502,5 @@ void can_init(struct bms_t *bms)
 	if (!rx_tid) {
 		LOG_ERR("ERROR spawning rx thread");
 	}
-	ring_init(&bms->can_tx_rb, sizeof(struct can_frame) * 10, sizeof(struct can_frame));
+	ring_init(&bms->can_tx_rb, 30, sizeof(struct can_frame));
 }
