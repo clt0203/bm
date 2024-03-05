@@ -441,13 +441,13 @@ static void canid_update_thread(void *arg1, void *arg2, void *arg3)
 			upate_filter(bms->can_id);
 		} else {
 			online_tick = 0;
-			// if (bms_get_state(bms) == BMS_POWERON_STATE) {
-			if (offline_tick++ == OFFLINE_VALID_TICK) {
-				bms_set_state(bms, BMS_SHUTDOWN_STATE);
+			if (bms->sm_fault_code == 0) {
+				if (offline_tick++ == OFFLINE_VALID_TICK) {
+					bms_set_state(bms, BMS_SHUTDOWN_STATE);
+				}
+			} else {
+				offline_tick = 0;
 			}
-			// } else {
-			// 	offline_tick = 0;
-			// }
 			bms->can_id = CANID_UNKNOWM;
 			upate_filter(bms->can_id);
 		}

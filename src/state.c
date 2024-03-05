@@ -93,6 +93,8 @@ static inline void fault_check(struct bms_t *bms)
 		bms->sm_fault_code = f_otd;
 	} else if (bms_info->pack_stat.bits.afe_err) {
 		bms->sm_fault_code = f_afe_err;
+	} else if (bms_info->pack_stat.bits.afe_alarm_err) {
+		bms->sm_fault_code = f_afe_alarm_err;
 	} else if (max - min > 500) {
 		bms->sm_fault_code = f_cell_diff;
 	} else {
@@ -196,12 +198,15 @@ static void bms_poweron_entry(void *obj)
 
 	bms_set_frequency(bms, 1);
 
-	if (data->info.remain_soc <= 10 && data->info.pack_stat.bits.chging == 0) {
-		bms->sm_no_save = true;
-		bms_set_state(bms, BMS_SHUTDOWN_STATE);
-	} else {
-		bms_chgmos_opt(bms->dev, true);
-		bms_dsgmos_opt(bms->dev, true);
+	fault_check(bms);
+	if (bms->sm_fault_code == 0) {
+		if (data->info.remain_soc <= 10 && data->info.pack_stat.bits.chging == 0) {
+			bms->sm_no_save = true;
+			bms_set_state(bms, BMS_SHUTDOWN_STATE);
+		} else {
+			bms_chgmos_opt(bms->dev, true);
+			bms_dsgmos_opt(bms->dev, true);
+		}
 	}
 }
 
