@@ -35,20 +35,20 @@ struct bms_t {
 };
 
 enum fault_code {
-	f_hv = 1,
-	f_lv,
-	f_ocd1,
-	f_ocd2,
-	f_occ,
-	f_sc,
-	f_pf,
-	f_utc,
-	f_otc,
-	f_utd,
-	f_otd,
-	f_afe_err,
-	f_afe_alarm_err,
-	f_cell_diff,
+	f_utc = 1,	 // 充电低温保护
+	f_otc,		 // 充电高温保护
+	f_utd,		 // 放电低温保护
+	f_otd,		 // 放电高温保护
+	f_hv,		 // 过压保护
+	f_lv,		 // 欠压保护
+	f_ocd1,		 // 放电过流1保护(20A 2S)
+	f_ocd2,		 // 放电过流2保护(10A 1S)
+	f_occ,		 // 充电过流保护
+	f_sc,		 // 短路保护
+	f_pf,		 // 异常高压保护（>4300mv）
+	f_afe_err,	 // AFE通讯异常
+	f_afe_alarm_err, // AFE ALARM脚无响应
+	f_cell_diff,	 // 电芯压差大于500mv
 };
 
 enum bms_state_t {
