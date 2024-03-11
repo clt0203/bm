@@ -45,6 +45,7 @@ enum {
 	CMD_STATION_WRITE,
 	CMD_STORE_READ_ALL,
 	CMD_STORE_READ_END,
+	CMD_SOC_RESET,
 };
 
 void can_init(struct bms_t *bms);

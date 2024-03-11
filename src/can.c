@@ -149,6 +149,10 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 	// 	hwinfo_get_device_id(id.mcu_id, sizeof(id.mcu_id));
 	// 	make_pack_to_send(0x140, CMD_ID, sizeof(struct _id), &id);
 	// 	break;
+	case CMD_SOC_RESET: {
+		bms_soc_reset(bms->dev);
+		break;
+	}
 	case CMD_DCHG_MOS: {
 		if (len != 1) {
 			return;
@@ -237,7 +241,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		int len = offsetof(struct afe_last_info, unuse) -
 			  offsetof(struct afe_last_info, voltage);
 		for (int i = 0; i < count; i++) {
-			if (strore_bms_info_read_by_idx(bms, i, &info) == true){
+			if (strore_bms_info_read_by_idx(bms, i, &info) == true) {
 				make_pack_to_send(bms, cmd, len, (uint8_t *)&info.voltage);
 				k_sleep(K_MSEC(1));
 			}
