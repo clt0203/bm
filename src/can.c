@@ -237,8 +237,10 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		int len = offsetof(struct afe_last_info, unuse) -
 			  offsetof(struct afe_last_info, voltage);
 		for (int i = 0; i < count; i++) {
-			if (strore_bms_info_read_by_idx(bms, i, &info) == true)
+			if (strore_bms_info_read_by_idx(bms, i, &info) == true){
 				make_pack_to_send(bms, cmd, len, (uint8_t *)&info.voltage);
+				k_sleep(K_MSEC(1));
+			}
 		}
 		make_pack_to_send(bms, CMD_STORE_READ_END, 0, 0);
 		break;
