@@ -37,6 +37,8 @@ static inline void runtime(struct bms_t *bms)
 
 static inline void idle_check(struct bms_t *bms)
 {
+	return;
+
 	struct afe_ddt_data *data = bms->dev->data;
 	struct afe_sys_info *bms_info = &data->info;
 	static int tick = 0;
@@ -44,7 +46,7 @@ static inline void idle_check(struct bms_t *bms)
 	tick += MAX_FREQUENCY / bms->sm_frequency;
 	if (tick >= MAX_FREQUENCY) {
 		tick -= MAX_FREQUENCY;
-		if (bms_info->current == 0) {
+		if (bms_info->current == 0 && bms->can_id == CANID_UNKNOWM) {
 			if (bms->sm_poweron_idle_tick++ > 60) {
 				bms_set_state(bms, BMS_SHUTDOWN_STATE);
 			}
