@@ -107,7 +107,7 @@ static inline void fault_check(struct bms_t *bms)
 		if (bms->sm_fault_code)
 			bms_set_state(bms, BMS_FAULT_STATE);
 	} else if (bms_get_state(bms) == BMS_FAULT_STATE) {
-		if (bms->sm_fault_code == 0)
+		if (bms->sm_fault_code == 0 && bms->sm_fault_runtime)
 			bms_set_state(bms, BMS_POWERON_STATE);
 	}
 }
@@ -276,6 +276,7 @@ static void bms_fault_entry(void *obj)
 	led_display_soc(0);
 	bms->sm_fault_code_anim = bms->sm_fault_code;
 	bms->sm_fault_code_anim_tick = 0;
+	bms->sm_fault_runtime = 0;
 	bms_set_frequency(bms, 10);
 	if (bms->sm_fault_code == f_utc || bms->sm_fault_code == f_otc) {
 		bms_chgmos_opt(bms->dev, false);
@@ -295,6 +296,7 @@ static void bms_fault_run(void *obj)
 
 	if (bms->sm_fault_code_anim == 0) {
 		if (bms->sm_fault_code_anim_tick++ > 20) {
+			bms->sm_fault_runtime++;
 			bms->sm_fault_code_anim = bms->sm_fault_code;
 			bms->sm_fault_code_anim_tick = 0;
 			led_display_soc(0);
@@ -317,7 +319,6 @@ static void bms_fault_run(void *obj)
 	led_set_toggle(0);
 	led_set_toggle(1);
 	// led_set_toggle(2);
-
 	idle_check(bms);
 	fault_check(bms);
 	runtime(bms);
