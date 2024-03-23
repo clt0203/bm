@@ -257,6 +257,12 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		make_pack_to_send(bms, cmd, len, data);
 		break;
 	}
+	case CMS_AFE_CFG_GET:{
+		uint8_t data[26];
+		bms_afe_cfg_get(bms->dev, data, sizeof(data));
+		make_pack_to_send(bms, CMS_AFE_CFG_GET, sizeof(data), data);
+		break;
+	}
 	default: {
 		data[0] = -1;
 		make_pack_to_send(bms, cmd, 1, data);
