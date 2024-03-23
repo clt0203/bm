@@ -98,7 +98,9 @@ void main(void)
 	int normal_run_tick = 0;
 	m_bms.dev = bms_dev;
 	struct afe_ddt_data *data = (struct afe_ddt_data *)m_bms.dev->data;
-	strcpy(data->info.version, APP_VERSION_STRING);
+
+	data->info.app_version = APP_VERSION;
+	data->info.build_timestamp = APP_BUILD_TIMESTAMP;
 
 	wdt_init();
 
