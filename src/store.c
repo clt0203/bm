@@ -150,6 +150,7 @@ void strore_bms_info_write(struct bms_t *bms)
 	bms_last_info->poweroff_ts = bms->sync_timestamp;
 	bms_last_info->pack_stat.bits.full_discharge = bms_info->pack_stat.bits.full_discharge;
 	bms_last_info->pack_stat.bits.full_charge = bms_info->pack_stat.bits.full_charge;
+	bms_last_info->build_timestamp = bms_info->build_timestamp;
 
 	if (bms_last_info->charge_coulomb >= bms_info->full_charge_coulomb &&
 	    bms_last_info->discharge_coulomb >= bms_info->full_charge_coulomb) {
