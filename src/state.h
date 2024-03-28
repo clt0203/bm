@@ -25,6 +25,7 @@ struct bms_t {
 	uint32_t sm_cycle_count;
 	uint8_t sm_init_tick;
 	uint8_t sm_poweron_anim_tick;
+	bool sm_is_first_poweron_entry;
 	uint8_t sm_poweron_idle_tick;
 	uint8_t sm_flash_click;
 	uint8_t sm_fault_code;
@@ -42,8 +43,8 @@ enum fault_code {
 	f_otd,		 // 放电高温保护
 	f_hv,		 // 过压保护
 	f_lv,		 // 欠压保护
-	f_ocd1,		 // 放电过流1保护(20A 2S)
-	f_ocd2,		 // 放电过流2保护(10A 1S)
+	f_ocd1,		 // 放电过流1保护(30A 2S)
+	f_ocd2,		 // 放电过流2保护(20A 1S)
 	f_occ,		 // 充电过流保护
 	f_sc,		 // 短路保护
 	f_pf,		 // 异常高压保护（>4300mv）

@@ -141,14 +141,9 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 	LOG_DBG("cmd:0x%02x len:%d ", cmd, len);
 #endif
 	switch (cmd) {
-	// case CMD_ID:
-	// 	struct boot_arg arg;
-	// 	struct _id id;
-	// 	boot_arg_get(&arg);
-	// 	id.sw_version = arg.app_version;
-	// 	hwinfo_get_device_id(id.mcu_id, sizeof(id.mcu_id));
-	// 	make_pack_to_send(0x140, CMD_ID, sizeof(struct _id), &id);
-	// 	break;
+	case CMD_ID:
+		make_pack_to_send(bms, CMD_ID, sizeof(bms->uuid), (uint8_t *)&bms->uuid[0]);
+		break;
 	case CMD_SOC_RESET: {
 		bms_soc_reset(bms->dev);
 		break;
@@ -257,7 +252,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		make_pack_to_send(bms, cmd, len, data);
 		break;
 	}
-	case CMS_AFE_CFG_GET:{
+	case CMS_AFE_CFG_GET: {
 		uint8_t data[26];
 		bms_afe_cfg_get(bms->dev, data, sizeof(data));
 		make_pack_to_send(bms, CMS_AFE_CFG_GET, sizeof(data), data);

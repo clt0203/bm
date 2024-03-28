@@ -84,11 +84,11 @@ static inline void fault_check(struct bms_t *bms)
 			bms->sm_fault_code = 0;
 		}
 	} else if (bms_info->bat_stat.bits.charge_over_temp) {
-		if (bms_info->pack_stat.bits.dsging == 0) {
-			bms->sm_fault_code = f_otc;
-		} else {
-			bms->sm_fault_code = 0;
-		}
+		// if (bms_info->pack_stat.bits.dsging == 0) {
+		// 	bms->sm_fault_code = f_otc;
+		// } else {
+		// 	bms->sm_fault_code = 0;
+		// }
 	} else if (bms_info->bat_stat.bits.discharge_low_temp) {
 		bms->sm_fault_code = f_utd;
 	} else if (bms_info->bat_stat.bits.discharge_over_temp) {
@@ -148,6 +148,7 @@ static void bms_init_entry(void *obj)
 	struct bms_t *bms = (struct bms_t *)obj;
 	struct afe_ddt_data *data = bms->dev->data;
 
+	bms->sm_is_first_poweron_entry = true;
 	LOG_DBG("%s", __func__);
 	led_display_soc(data->info.remain_soc);
 	bms_set_frequency(bms, 1);
@@ -202,7 +203,8 @@ static void bms_poweron_entry(void *obj)
 
 	fault_check(bms);
 	if (bms->sm_fault_code == 0) {
-		if (data->info.remain_soc <= 10 && data->info.pack_stat.bits.chging == 0) {
+		if (data->info.remain_soc <= 10 && data->info.pack_stat.bits.chging == 0 &&
+		    bms->sm_is_first_poweron_entry == true) {
 			bms->sm_no_save = true;
 			bms_set_state(bms, BMS_SHUTDOWN_STATE);
 		} else {
@@ -210,6 +212,7 @@ static void bms_poweron_entry(void *obj)
 			bms_dsgmos_opt(bms->dev, true);
 		}
 	}
+	bms->sm_is_first_poweron_entry = false;
 }
 
 static void bms_poweron_run(void *obj)
@@ -337,8 +340,12 @@ static void bms_flash_entry(void *obj)
 static void bms_flash_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-
 	static int soc = 0, tick = 0;
+
+	if (bms->can_id == CANID_CHARGER) {
+		bms_set_state(bms, BMS_POWERON_STATE);
+	}
+
 	if (bms->sm_flash_click) {
 		tick = 0;
 		soc = 100;
