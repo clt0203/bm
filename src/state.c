@@ -6,6 +6,7 @@
 
 #include <battery_manager_system/ddt_bms.h>
 #include <battery_manager_system/drivers/afe/afe.h>
+#include <battery_manager_system/dts/ddt_bms_define.h>
 
 #define LOG_LEVEL CONFIG_BMS_DDT_LOG_LEVEL
 #include <zephyr/logging/log.h>
@@ -37,21 +38,25 @@ static inline void runtime(struct bms_t *bms)
 
 static inline void idle_check(struct bms_t *bms)
 {
-	return;
 
 	struct afe_ddt_data *data = bms->dev->data;
-	struct afe_sys_info *bms_info = &data->info;
-	static int tick = 0;
+	// struct afe_sys_info *bms_info = &data->info;
+	static int tick = 0, full_discharge_shutdown_tick;
 
 	tick += MAX_FREQUENCY / bms->sm_frequency;
 	if (tick >= MAX_FREQUENCY) {
 		tick -= MAX_FREQUENCY;
-		if (bms_info->current == 0 && bms->can_id == CANID_UNKNOWM) {
-			if (bms->sm_poweron_idle_tick++ > 60) {
+		// if (bms_info->current == 0 && bms->can_id == CANID_UNKNOWM) {
+		// 	if (bms->sm_poweron_idle_tick++ > 60) {
+		// 		bms_set_state(bms, BMS_SHUTDOWN_STATE);
+		// 	}
+		// } else {
+		// 	bms->sm_poweron_idle_tick = 0;
+		// }
+		if (data->info.pack_stat.bits.full_discharge == 1) {
+			if (++full_discharge_shutdown_tick > 5) {
 				bms_set_state(bms, BMS_SHUTDOWN_STATE);
 			}
-		} else {
-			bms->sm_poweron_idle_tick = 0;
 		}
 	}
 }
@@ -150,6 +155,9 @@ static void bms_init_entry(void *obj)
 
 	bms->sm_is_first_poweron_entry = true;
 	LOG_DBG("%s", __func__);
+	if (ABS(data->info.estimate_soc - data->info.remain_soc) > 10) {
+		bms_soc_reset(bms->dev);
+	}
 	led_display_soc(data->info.remain_soc);
 	bms_set_frequency(bms, 1);
 }
