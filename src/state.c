@@ -155,9 +155,6 @@ static void bms_init_entry(void *obj)
 
 	bms->sm_is_first_poweron_entry = true;
 	LOG_DBG("%s", __func__);
-	if (ABS(data->info.estimate_soc - data->info.remain_soc) > 10) {
-		bms_soc_reset(bms->dev);
-	}
 	led_display_soc(data->info.remain_soc);
 	bms_set_frequency(bms, 1);
 }
