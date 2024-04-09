@@ -83,11 +83,11 @@ static inline void fault_check(struct bms_t *bms)
 	} else if (bms_info->bat_stat.bits.sec_protect) {
 		bms->sm_fault_code = f_pf;
 	} else if (bms_info->bat_stat.bits.charge_low_temp) {
-		if (bms_info->pack_stat.bits.dsging == 0) {
-			bms->sm_fault_code = f_utc;
-		} else {
-			bms->sm_fault_code = 0;
-		}
+		// if (bms_info->pack_stat.bits.dsging == 0) {
+		// 	bms->sm_fault_code = f_utc;
+		// } else {
+		// 	bms->sm_fault_code = 0;
+		// }
 	} else if (bms_info->bat_stat.bits.charge_over_temp) {
 		// if (bms_info->pack_stat.bits.dsging == 0) {
 		// 	bms->sm_fault_code = f_otc;
