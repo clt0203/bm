@@ -125,6 +125,9 @@ void main(void)
 			LOG_ERR("bms is not ready");
 			break;
 		}
+		if (ready_tick % 100 == 0) {
+			task_wdt_feed(task_wdt_id);
+		}
 		k_sleep(K_MSEC(1));
 	}
 
