@@ -287,7 +287,11 @@ static void bms_fault_entry(void *obj)
 	bms->sm_fault_runtime = 0;
 	bms_set_frequency(bms, 10);
 	if (bms->sm_fault_code == f_utc || bms->sm_fault_code == f_otc) {
-		bms_chgmos_opt(bms->dev, false);
+		if (bms->can_id == CANID_RIGHT || bms->can_id == CANID_LEFT) {
+			bms_chgmos_opt(bms->dev, true);
+		} else {
+			bms_chgmos_opt(bms->dev, false);
+		}
 		bms_dsgmos_opt(bms->dev, true);
 	} else if (bms->sm_fault_code == f_utd || bms->sm_fault_code == f_otd) {
 		bms_chgmos_opt(bms->dev, false);
@@ -384,20 +388,20 @@ static void bms_shutdown_entry(void *obj)
 static void bms_shutdown_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
-	static int soc = 100;
+	static int shutdown_tick = 100;
 
-	led_display_soc(soc);
-	if (soc == 10) {
+	led_display_soc(shutdown_tick);
+	if (shutdown_tick == 10) {
 		bms_chgmos_opt(bms->dev, false);
 		bms_dsgmos_opt(bms->dev, false);
-	} else if (soc == 0) {
+	} else if (shutdown_tick == 0) {
 		if (bms->sm_no_save == false)
 			strore_bms_info_write(bms);
-	} else if (soc == -10) // delay 100ms to shutdown
+	} else if (shutdown_tick == -10) // delay 100ms to shutdown
 	{
 		power_switch(false);
 	}
-	soc--;
+	shutdown_tick--;
 }
 
 static const struct smf_state bms_states[] = {
