@@ -437,8 +437,10 @@ static void canid_update_thread(void *arg1, void *arg2, void *arg3)
 			offline_tick = 0;
 			upate_filter(bms->can_id);
 		} else if (BETWEEN(bms_info->bat_id_res, 20000, 40000)) {
-			if (online_tick++ > ONLINE_VALID_TICK)
+			if (online_tick++ > ONLINE_VALID_TICK) {
+				data->is_on_charger_box = true;
 				bms->can_id = CANID_CHARGER;
+			}
 			offline_tick = 0;
 			upate_filter(bms->can_id);
 		} else if (BETWEEN(bms_info->bat_id_res, 40000, 60000)) {
@@ -447,6 +449,7 @@ static void canid_update_thread(void *arg1, void *arg2, void *arg3)
 			offline_tick = 0;
 			upate_filter(bms->can_id);
 		} else {
+			data->is_on_charger_box = false;
 			online_tick = 0;
 			if (bms->sm_fault_code == 0) {
 				if (offline_tick++ == OFFLINE_VALID_TICK) {
