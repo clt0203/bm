@@ -142,7 +142,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 #endif
 	switch (cmd) {
 	case CMD_ID:
-		make_pack_to_send(bms, CMD_ID, sizeof(bms->uuid), (uint8_t *)&bms->uuid[0]);
+		make_pack_to_send(bms, cmd, sizeof(bms->uuid), (uint8_t *)&bms->uuid[0]);
 		break;
 	case CMD_SOC_RESET: {
 		bms_soc_reset(bms->dev);
@@ -154,7 +154,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		}
 		bms_dsgmos_opt(bms->dev, data[0] == 1 ? true : false);
 		LOG_DBG("dchg:%d", data[0] == 1 ? true : false);
-		make_pack_to_send(bms, CMD_DCHG_MOS, 1, data);
+		make_pack_to_send(bms, cmd, 1, data);
 		break;
 	}
 	case CMD_CHG_MOS: {
@@ -163,7 +163,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		}
 		bms_chgmos_opt(bms->dev, data[0] == 1 ? true : false);
 		LOG_DBG("chg:%d", data[0] == 1 ? true : false);
-		make_pack_to_send(bms, CMD_CHG_MOS, 1, data);
+		make_pack_to_send(bms, cmd, 1, data);
 		break;
 	}
 	case CMD_FLAG_CALIBRATE: {
@@ -173,14 +173,14 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		bms_cali->calibrated = 0xaa;
 		bms_info->pack_stat.bits.cali = 1;
 		strore_bms_factory_write(bms);
-		make_pack_to_send(bms, CMD_FLAG_CALIBRATE, 1, data);
+		make_pack_to_send(bms, cmd, 1, data);
 		break;
 	}
 	case CMD_VOL_CALIBRATE: {
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
 		memcpy(&bms_cali->vol_pack_gain, data, sizeof(bms_cali->vol_pack_gain));
-		make_pack_to_send(bms, CMD_VOL_CALIBRATE, sizeof(bms_cali->vol_pack_gain),
+		make_pack_to_send(bms, cmd, sizeof(bms_cali->vol_pack_gain),
 				  (uint8_t *)&bms_cali->vol_pack_gain);
 		break;
 	}
@@ -188,7 +188,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
 		memcpy(&bms_cali->cadc_zero, data, sizeof(bms_cali->cadc_zero));
-		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->cadc_zero),
+		make_pack_to_send(bms, cmd, sizeof(bms_cali->cadc_zero),
 				  (uint8_t *)&bms_cali->cadc_zero);
 		break;
 	}
@@ -196,7 +196,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
 		struct afe_calibrate *bms_cali = &afe_data->cali;
 		memcpy(&bms_cali->cadc_gain, data, sizeof(bms_cali->cadc_gain));
-		make_pack_to_send(bms, CMD_0_CUR_CALIBRATE, sizeof(bms_cali->cadc_gain),
+		make_pack_to_send(bms, cmd, sizeof(bms_cali->cadc_gain),
 				  (uint8_t *)&bms_cali->cadc_gain);
 		break;
 	}
@@ -210,7 +210,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 		bms_cali->temp1_offs = extTemp - bms_info->temperature1;
 		bms_cali->temp2_offs = extTemp - bms_info->temperature2;
 		bms_cali->temp3_offs = extTemp - bms_info->temperature3;
-		make_pack_to_send(bms, CMD_TMP_CALIBRATE, len, data);
+		make_pack_to_send(bms, cmd, len, data);
 		break;
 	}
 	case CMD_POWER_HOLD: {
@@ -255,7 +255,7 @@ static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned sh
 	case CMS_AFE_CFG_GET: {
 		uint8_t data[26];
 		bms_afe_cfg_get(bms->dev, data, sizeof(data));
-		make_pack_to_send(bms, CMS_AFE_CFG_GET, sizeof(data), data);
+		make_pack_to_send(bms, cmd, sizeof(data), data);
 		break;
 	}
 	default: {
