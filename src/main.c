@@ -94,6 +94,7 @@ void bms_update(const struct device *dev)
 
 void main(void)
 {
+	LOG_INF(">> [IDLE LOG] <<");
 	uint32_t ready_tick = 0;
 	int normal_run_tick = 0;
 	m_bms.dev = bms_dev;
@@ -134,7 +135,7 @@ void main(void)
 	bms_update_cb_reg(bms_dev, bms_update);
 
 	while (1) {
-
+    		LOG_INF(">> [IDLE LOG] <<");
 		if (normal_run_tick == 10) {
 			struct boot_arg arg;
 			boot_arg_get(&arg);
