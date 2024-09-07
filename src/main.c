@@ -117,6 +117,11 @@ void main(void)
 	led_init(&m_bms);
 	key_init(&m_bms);
 
+	// data->info.long_endurance_charge_voltage = 4162;
+	// data->last_info.long_endurance_charge_voltage = 4170;
+
+	// strore_bms_info_write(&m_bms);
+
 	while (1) {
 		if (bms_is_ready(bms_dev) == true)
 			break;
@@ -135,7 +140,6 @@ void main(void)
 	bms_update_cb_reg(bms_dev, bms_update);
 
 	while (1) {
-    		LOG_INF(">> [IDLE LOG] <<");
 		if (normal_run_tick == 10) {
 			struct boot_arg arg;
 			boot_arg_get(&arg);

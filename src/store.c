@@ -7,7 +7,8 @@
 #define LOG_LEVEL CONFIG_BMS_DDT_LOG_LEVEL
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(store);
-
+extern int record_min_volt;
+extern bool update_long_endurance_charge_voltage_flag;
 #define BMS_INFO_AREA	     FIXED_PARTITION_ID(bms_info_partition)
 #define BMS_INFO_BACKUP_AREA FIXED_PARTITION_ID(bms_info_backup_partition)
 #define BMS_FACTORY_AREA     FIXED_PARTITION_ID(factory_partition)
@@ -104,11 +105,11 @@ static void strore_bms_info_read(struct bms_t *bms)
 
 exit:
 	k_sem_give(&data->info_lock);
-	LOG_DBG("voltage:%d temperature1:%d temperature2:%d temperature3:%d full_charge_coulomb:%d "
+	LOG_INF("voltage:%d temperature1:%d temperature2:%d temperature3:%d full_charge_coulomb:%d "
 		"RC:%d "
 		"remain_soc:%d "
 		"cycle_count:%d cc:%d dc:%d cell_diff_max:%d poweronCount:%d runtime:%d bat_s:%d"
-		" cc_mAs:%d soc_delta:%f full_d:%d full_c%d poweroff_ts:%d flash_free:%d",
+		" cc_mAs:%d soc_delta:%f full_d:%d full_c%d poweroff_ts:%d long_endurance_charge_voltage:%d flash_free:%d",
 		bms_last_info->voltage, bms_last_info->temperature1, bms_last_info->temperature2,
 		bms_last_info->temperature3, bms_last_info->full_charge_coulomb,
 		bms_last_info->remain_coulomb, bms_last_info->remain_soc,
@@ -117,7 +118,7 @@ exit:
 		bms_last_info->poweronCount + 1, bms_last_info->runtime,
 		bms_last_info->bat_stat.val, bms_last_info->coulomb_count_mAs,
 		bms_last_info->soc_delta, bms_last_info->pack_stat.bits.full_discharge,
-		bms_last_info->pack_stat.bits.full_charge, bms_last_info->poweroff_ts,
+		bms_last_info->pack_stat.bits.full_charge, bms_last_info->poweroff_ts,bms_last_info->long_endurance_charge_voltage,
 		strore_bms_info_flash_free_count());
 	bms_last_info->runtime = 0;
 	flash_area_close(fap);
@@ -151,6 +152,9 @@ void strore_bms_info_write(struct bms_t *bms)
 	bms_last_info->pack_stat.bits.full_discharge = bms_info->pack_stat.bits.full_discharge;
 	bms_last_info->pack_stat.bits.full_charge = bms_info->pack_stat.bits.full_charge;
 	bms_last_info->build_timestamp = bms_info->build_timestamp;
+	if(update_long_endurance_charge_voltage_flag){
+		bms_last_info->long_endurance_charge_voltage = record_min_volt;
+	}
 
 	if (bms_last_info->charge_coulomb >= bms_info->full_charge_coulomb &&
 	    bms_last_info->discharge_coulomb >= bms_info->full_charge_coulomb) {
