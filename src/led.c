@@ -83,3 +83,26 @@ void led_display_soc(int soc)
 		led_set_state(3, true);
 	}
 }
+
+void led_self_balance(int tick)
+{
+	tick = tick > 100 ? 100 : tick;
+	tick = tick < 0 ? 0 : tick;
+
+	if(tick <= 1){
+		led_set_state(0, true);
+		led_set_state(1, false);
+		led_set_state(2, false);
+		led_set_state(3, true);
+	}else if((tick > 1)&&(tick <= 2)){
+		led_set_state(0, false);
+		led_set_state(1, true);
+		led_set_state(2, true);
+		led_set_state(3, false);
+	}else{
+		led_set_state(0, false);
+		led_set_state(1, false);
+		led_set_state(2, false);
+		led_set_state(3, false);
+	}
+}

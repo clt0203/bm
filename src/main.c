@@ -117,7 +117,7 @@ void main(void)
 
   // for fix some weird battery(PVT) which can not store flash
   // data->info.long_endurance_charge_voltage = 4162;
-  // data->last_info.long_endurance_charge_voltage = 4170;
+  // data->last_info.long_endurance_charge_voltage = 4162;
 
   // strore_bms_info_write(&m_bms);
 

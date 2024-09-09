@@ -31,6 +31,7 @@ struct bms_t {
 	uint8_t sm_fault_code;
 	uint8_t sm_fault_code_anim;
 	uint8_t sm_fault_code_anim_tick;
+	uint8_t sm_self_balance_anim_tick;
 	uint8_t sm_fault_runtime;
 	uint8_t sm_charging_anim;
 	bool sm_no_save;

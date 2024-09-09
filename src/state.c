@@ -201,6 +201,8 @@ static void bms_poweron_entry(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
 	struct afe_ddt_data *data = bms->dev->data;
+	const struct afe_ddt_cfg *afe_cfg = bms->dev->config;
+	bms->sm_self_balance_anim_tick = 0;
 
 	LOG_DBG("%s", __func__);
 
@@ -208,8 +210,8 @@ static void bms_poweron_entry(void *obj)
 
 	fault_check(bms);
 	if (bms->sm_fault_code == 0) {
-		if (data->info.remain_soc <= 10 && data->info.pack_stat.bits.chging == 0 &&
-		    bms->sm_is_first_poweron_entry == true) {
+		if ((data->info.remain_soc < afe_cfg->ultra_low_soc_battery_protection_threshold) && (data->info.pack_stat.bits.chging == 0) &&
+		    (bms->sm_is_first_poweron_entry == true)) {
 			bms->sm_no_save = true;
 			bms_set_state(bms, BMS_SHUTDOWN_STATE);
 		} else {
@@ -224,11 +226,30 @@ static void bms_poweron_run(void *obj)
 {
 	struct bms_t *bms = (struct bms_t *)obj;
 	struct afe_ddt_data *data = bms->dev->data;
+	const struct afe_ddt_cfg *afe_cfg = bms->dev->config;
 	struct afe_sys_info *bms_info = &data->info;
+	int max = data->info.cell_vol_max;
+	int min = data->info.cell_vol_min;
+	int balance_voltage_diff = afe_cfg->balance_voltage_diff;
 
-	led_display_soc(data->info.remain_soc);
-	if (bms_info->pack_stat.bits.chging) {
+	// limit balance start time
+	if(data->info.pack_stat.bits.chging){
+		led_display_soc(bms->sm_charging_anim);
 		bms_set_state(bms, BMS_CHARGING_STATE);
+	}else if ((data->info.remain_soc) > (afe_cfg->self_balancing_soc_enabled_threshold) &&
+		(data->info.temperature1 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
+		(data->info.temperature2 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
+		(data->info.temperature3 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
+		((max - min) > (balance_voltage_diff)) && (data->info.pack_stat.bits.dsging == 0)) {
+			led_self_balance(bms->sm_self_balance_anim_tick);
+			bms->sm_self_balance_anim_tick++;
+			if(bms->sm_self_balance_anim_tick > 2){
+				bms->sm_self_balance_anim_tick = 0;
+			}	
+	}
+
+	if((data->info.pack_stat.bits.dsging)&&(data->info.remain_soc < afe_cfg->ultra_low_soc_battery_protection_threshold)){
+		bms_set_state(bms, BMS_SHUTDOWN_STATE);
 	}
 
 	idle_check(bms);
