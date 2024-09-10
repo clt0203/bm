@@ -233,24 +233,31 @@ static void bms_poweron_run(void *obj)
 	int balance_voltage_diff = afe_cfg->balance_voltage_diff;
 
 	// limit balance start time
+	// if(data->info.pack_stat.bits.chging){
+	// 	led_display_soc(bms->sm_charging_anim);
+	// 	bms_set_state(bms, BMS_CHARGING_STATE);
+	// }else if ((data->info.remain_soc) > (afe_cfg->self_balancing_soc_enabled_threshold) &&
+	// 	(data->info.temperature1 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
+	// 	(data->info.temperature2 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
+	// 	(data->info.temperature3 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
+	// 	((max - min) > (balance_voltage_diff)) && (data->info.pack_stat.bits.dsging == 0)) {
+	// 		led_self_balance(bms->sm_self_balance_anim_tick);
+	// 		bms->sm_self_balance_anim_tick++;
+	// 		if(bms->sm_self_balance_anim_tick > 2){
+	// 			bms->sm_self_balance_anim_tick = 0;
+	// 		}	
+	// }
+
+	led_display_soc(data->info.remain_soc);
+
 	if(data->info.pack_stat.bits.chging){
-		led_display_soc(bms->sm_charging_anim);
 		bms_set_state(bms, BMS_CHARGING_STATE);
-	}else if ((data->info.remain_soc) > (afe_cfg->self_balancing_soc_enabled_threshold) &&
-		(data->info.temperature1 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
-		(data->info.temperature2 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
-		(data->info.temperature3 < (afe_cfg->self_balancing_temperature_enabled_threshold)) &&
-		((max - min) > (balance_voltage_diff)) && (data->info.pack_stat.bits.dsging == 0)) {
-			led_self_balance(bms->sm_self_balance_anim_tick);
-			bms->sm_self_balance_anim_tick++;
-			if(bms->sm_self_balance_anim_tick > 2){
-				bms->sm_self_balance_anim_tick = 0;
-			}	
 	}
 
 	if((data->info.pack_stat.bits.dsging)&&(data->info.remain_soc < afe_cfg->ultra_low_soc_battery_protection_threshold)){
 		bms_set_state(bms, BMS_SHUTDOWN_STATE);
 	}
+
 
 	idle_check(bms);
 	fault_check(bms);
@@ -265,6 +272,7 @@ static void bms_charging_entry(void *obj)
 	LOG_DBG("%s", __func__);
 
 	bms_set_frequency(bms, 40);
+	bms_soc_reset(bms->dev);
 }
 
 static void bms_charging_run(void *obj)
