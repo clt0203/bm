@@ -159,6 +159,10 @@ void strore_bms_info_write(struct bms_t * bms)
     bms_last_info->long_endurance_charge_voltage = afe_cfg->long_endurance_charge_voltage;
   }
 
+  if(bms_last_info->long_endurance_charge_voltage <= 0){
+    bms_last_info->long_endurance_charge_voltage = afe_cfg->long_endurance_charge_voltage;
+  }
+
   if (
     bms_last_info->charge_coulomb >= bms_info->full_charge_coulomb &&
     bms_last_info->discharge_coulomb >= bms_info->full_charge_coulomb) {
