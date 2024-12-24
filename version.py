@@ -13,6 +13,7 @@ VERSION_MINOR = int(os.environ['VERSION_MINOR'])
 if (VERSION_MINOR + 1) > 255:
         VERSION_MINOR = 0
 VERSION_ = (VERSION_MAJOR<<24)|(VERSION_BOARD_TYPE<<16)|(VERSION_HW<<8)|(VERSION_MINOR+1)
+print(VERSION_)
 os.environ['VERSION_MINOR'] = str(VERSION_MINOR +1)
 os.environ['BUILD_DATE']=datetime.datetime.now().strftime("%Y%m%d")
 os.environ['BUILD_TIMESTAMP']=str(int(time.time()))

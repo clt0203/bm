@@ -387,7 +387,7 @@ static void bms_flash_run(void *obj)
 	if (bms->sm_flash_click) {
 		tick = 0;
 		soc = 100;
-		led_display_soc(soc);
+		// led_display_soc(soc);
 	} else {
 		tick += MAX_FREQUENCY / bms->sm_frequency;
 		if (tick++ >= MAX_FREQUENCY * 3) {
