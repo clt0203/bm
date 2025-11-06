@@ -11,11 +11,13 @@ int task_wdt_id;
 static void wdt_init(void)
 {
 	LOG_DBG("%s:%08x", __func__, (uint32_t)hw_wdt_dev);
+
 	if (!device_is_ready(hw_wdt_dev)) {
 		LOG_ERR("Hardware watchdog not ready; ignoring it.\n");
 	}
 
 	int ret = task_wdt_init(hw_wdt_dev);
+	
 	if (ret != 0) {
 		LOG_ERR("task wdt init failure: %d\n", ret);
 		return;

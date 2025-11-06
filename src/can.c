@@ -1,13 +1,10 @@
-
 #include "can.h"
 #include "ring.h"
 #include "state.h"
 #include "store.h"
-
 #include <zephyr/device.h>
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/can.h>
-
 #include <battery_manager_system/ddt_bms.h>
 #include <battery_manager_system/drivers/afe/afe.h>
 #include <battery_manager_system/dts/ddt_bms_define.h>
@@ -23,9 +20,12 @@ CAN_MSGQ_DEFINE(can_msgq, 5);
 #if CONFIG_DDTBOOT_NOINIT_RAM_SIZE == 0
 #error "undefine DDTBOOT_NOINIT_RAM_SIZE!"
 #endif
-uint32_t enteryRecovery[4]
-	__attribute__((section(".ddtboot_noinit"))); // 0:init flag, 1:app set flag,
-						     // 2:recovery flag, 3:reserved
+
+// 0: init flag 
+// 1: app set flag
+// 2: recovery flag
+// 3: reserved
+uint32_t enteryRecovery[4] __attribute__((section(".ddtboot_noinit"))); 
 
 #define PACK_NULL 0x00 // 不分包
 #define PACK_BEG  0x01 // 分包第一个
@@ -70,14 +70,14 @@ static struct adc_sequence canid_adc_sequence = {
 };
 
 typedef struct {
-	unsigned short
-		PackGauss; // 分包计数累加和(防止中间丢包:收到报尾，根据报尾的数值，计算该数列求和，若正确则与PackCnt相同)
-	unsigned short Id; // 发送方ID
-	unsigned short Cmd;		 // 指令
-	unsigned char Error;		 // 错误标志
-	unsigned int Len;		 // 数据的长度
-	unsigned char Buff[PACK_N_BUFS]; // 临时数据区(根据实际需要设定)
+	unsigned short 	PackGauss; 			// 分包计数累加和(防止中间丢包:收到报尾，根据报尾的数值，计算该数列求和，若正确则与PackCnt相同)
+	unsigned short 	Id; 				// 发送方ID
+	unsigned short 	Cmd;				// 指令
+	unsigned char 	Error;				// 错误标志
+	unsigned int 	Len;		 		// 数据的长度
+	unsigned char 	Buff[PACK_N_BUFS]; 	// 临时数据区(根据实际需要设定)
 } S_CAN_N;
+
 S_CAN_N CanPackN;
 
 int make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *data)
@@ -120,8 +120,7 @@ int make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *dat
 			lenTemp -= 8;
 		} else
 			lenTemp = 0;
-		// LOG_DBG("cmd:%x,canid:%x,packn:%d,packflag:%d\r\n", cmd_r(frame.id),
-		// 	canid_r(frame.id), packn_r(frame.id), packflag_r(frame.id));
+
 		rst = ring_write(&bms->can_tx_rb, &frame);
 		if (rst != 0) {
 			retry = 3;
@@ -134,135 +133,130 @@ int make_pack_to_send(struct bms_t *bms, uint8_t cmd, uint16_t len, uint8_t *dat
 	return 0;
 }
 
-static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned short cmd, int len,
-			    unsigned char *data)
+static void deal_can_rx_msg(struct bms_t *bms, unsigned short canid, unsigned short cmd, int len,unsigned char *data)
 {
 #ifdef CONFIG_DEBUG
 	LOG_DBG("cmd:0x%02x len:%d ", cmd, len);
 #endif
 	switch (cmd) {
-	case CMD_ID:
-		make_pack_to_send(bms, cmd, sizeof(bms->uuid), (uint8_t *)&bms->uuid[0]);
-		break;
-	case CMD_SOC_RESET: {
-		bms_soc_reset(bms->dev);
-		break;
-	}
-	case CMD_DCHG_MOS: {
-		if (len != 1) {
-			return;
+		case CMD_ID:
+			make_pack_to_send(bms, cmd, sizeof(bms->uuid), (uint8_t *)&bms->uuid[0]);
+			break;
+		case CMD_SOC_RESET: {
+			bms_soc_reset(bms->dev);
+			break;
 		}
-		bms_dsgmos_opt(bms->dev, data[0] == 1 ? true : false);
-		LOG_DBG("dchg:%d", data[0] == 1 ? true : false);
-		make_pack_to_send(bms, cmd, 1, data);
-		break;
-	}
-	case CMD_CHG_MOS: {
-		if (len != 1) {
-			return;
-		}
-		bms_chgmos_opt(bms->dev, data[0] == 1 ? true : false);
-		LOG_DBG("chg:%d", data[0] == 1 ? true : false);
-		make_pack_to_send(bms, cmd, 1, data);
-		break;
-	}
-	case CMD_FLAG_CALIBRATE: {
-		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-		struct afe_sys_info *bms_info = &afe_data->info;
-		struct afe_calibrate *bms_cali = &afe_data->cali;
-		bms_cali->calibrated = 0xaa;
-		bms_info->pack_stat.bits.cali = 1;
-		strore_bms_factory_write(bms);
-		make_pack_to_send(bms, cmd, 1, data);
-		break;
-	}
-	case CMD_VOL_CALIBRATE: {
-		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-		struct afe_calibrate *bms_cali = &afe_data->cali;
-		memcpy(&bms_cali->vol_pack_gain, data, sizeof(bms_cali->vol_pack_gain));
-		make_pack_to_send(bms, cmd, sizeof(bms_cali->vol_pack_gain),
-				  (uint8_t *)&bms_cali->vol_pack_gain);
-		break;
-	}
-	case CMD_0_CUR_CALIBRATE: {
-		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-		struct afe_calibrate *bms_cali = &afe_data->cali;
-		memcpy(&bms_cali->cadc_zero, data, sizeof(bms_cali->cadc_zero));
-		make_pack_to_send(bms, cmd, sizeof(bms_cali->cadc_zero),
-				  (uint8_t *)&bms_cali->cadc_zero);
-		break;
-	}
-	case CMD_CUR_CALIBRATE: {
-		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-		struct afe_calibrate *bms_cali = &afe_data->cali;
-		memcpy(&bms_cali->cadc_gain, data, sizeof(bms_cali->cadc_gain));
-		make_pack_to_send(bms, cmd, sizeof(bms_cali->cadc_gain),
-				  (uint8_t *)&bms_cali->cadc_gain);
-		break;
-	}
-	case CMD_TMP_CALIBRATE: {
-		struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
-		struct afe_calibrate *bms_cali = &afe_data->cali;
-		struct afe_sys_info *bms_info = &afe_data->info;
-		int extTemp;
-		memcpy(&extTemp, data, len);
-		memcpy(&bms_cali->cadc_gain, data, sizeof(bms_cali->cadc_gain));
-		bms_cali->temp1_offs = extTemp - bms_info->temperature1;
-		bms_cali->temp2_offs = extTemp - bms_info->temperature2;
-		bms_cali->temp3_offs = extTemp - bms_info->temperature3;
-		make_pack_to_send(bms, cmd, len, data);
-		break;
-	}
-	case CMD_POWER_HOLD: {
-		bms_set_state(bms, BMS_POWERON_ANIM_STATE);
-		make_pack_to_send(bms, cmd, len, data);
-		break;
-	}
-	case CMD_POWER_OFF: {
-		bms_set_state(bms, BMS_SHUTDOWN_STATE);
-		make_pack_to_send(bms, cmd, len, data);
-		break;
-	}
-	case CMD_RECOVERY: {
-		enteryRecovery[1] = 1;
-		enteryRecovery[2] = BOOT_ARG_FLAG_RECOVERY;
-		strore_bms_info_write(bms);
-		jump_to_boot();
-		break;
-	}
-	case CMD_STORE_READ_ALL: {
-		struct afe_last_info info;
-		int count = strore_bms_info_get_count(bms);
-		int len = offsetof(struct afe_last_info, unuse) -
-			  offsetof(struct afe_last_info, voltage);
-		for (int i = 0; i < count; i++) {
-			if (strore_bms_info_read_by_idx(bms, i, &info) == true) {
-				make_pack_to_send(bms, cmd, len, (uint8_t *)&info.voltage);
-				k_sleep(K_MSEC(1));
+		case CMD_DCHG_MOS: {
+			if (len != 1) {
+				return;
 			}
+			bms_dsgmos_opt(bms->dev, data[0] == 1 ? true : false);
+			LOG_DBG("dchg:%d", data[0] == 1 ? true : false);
+			make_pack_to_send(bms, cmd, 1, data);
+			break;
 		}
-		make_pack_to_send(bms, CMD_STORE_READ_END, 0, 0);
-		break;
-	}
-	case CMS_SYNC_TIMESTAMP: {
-		if (len != 4) {
-			return;
+		case CMD_CHG_MOS: {
+			if (len != 1) {
+				return;
+			}
+			bms_chgmos_opt(bms->dev, data[0] == 1 ? true : false);
+			LOG_DBG("chg:%d", data[0] == 1 ? true : false);
+			make_pack_to_send(bms, cmd, 1, data);
+			break;
 		}
-		memcpy(&bms->sync_timestamp, data, len);
-		make_pack_to_send(bms, cmd, len, data);
-		break;
-	}
-	case CMS_AFE_CFG_GET: {
-		uint8_t data[26];
-		bms_afe_cfg_get(bms->dev, data, sizeof(data));
-		make_pack_to_send(bms, cmd, sizeof(data), data);
-		break;
-	}
-	default: {
-		data[0] = -1;
-		make_pack_to_send(bms, cmd, 1, data);
-		break;
-	}
+		case CMD_FLAG_CALIBRATE: {
+			struct afe_ddt_data *afe_data  = (struct afe_ddt_data *)bms->dev->data;
+			struct afe_sys_info *bms_info  = &afe_data->info;
+			struct afe_calibrate *bms_cali = &afe_data->cali;
+			bms_cali->calibrated = 0xaa;
+			bms_info->pack_stat.bits.cali = 1;
+			strore_bms_factory_write(bms);
+			make_pack_to_send(bms, cmd, 1, data);
+			break;
+		}
+		case CMD_VOL_CALIBRATE: {
+			struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+			struct afe_calibrate *bms_cali = &afe_data->cali;
+			memcpy(&bms_cali->vol_pack_gain, data, sizeof(bms_cali->vol_pack_gain));
+			make_pack_to_send(bms, cmd, sizeof(bms_cali->vol_pack_gain),(uint8_t *)&bms_cali->vol_pack_gain);
+			break;
+		}
+		case CMD_0_CUR_CALIBRATE: {
+			struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+			struct afe_calibrate *bms_cali = &afe_data->cali;
+			memcpy(&bms_cali->cadc_zero, data, sizeof(bms_cali->cadc_zero));
+			make_pack_to_send(bms, cmd, sizeof(bms_cali->cadc_zero),(uint8_t *)&bms_cali->cadc_zero);
+			break;
+		}
+		case CMD_CUR_CALIBRATE: {
+			struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+			struct afe_calibrate *bms_cali = &afe_data->cali;
+			memcpy(&bms_cali->cadc_gain, data, sizeof(bms_cali->cadc_gain));
+			make_pack_to_send(bms, cmd, sizeof(bms_cali->cadc_gain),(uint8_t *)&bms_cali->cadc_gain);
+			break;
+		}
+		case CMD_TMP_CALIBRATE: {
+			struct afe_ddt_data *afe_data = (struct afe_ddt_data *)bms->dev->data;
+			struct afe_calibrate *bms_cali = &afe_data->cali;
+			struct afe_sys_info *bms_info = &afe_data->info;
+			int extTemp;
+			memcpy(&extTemp, data, len);
+			memcpy(&bms_cali->cadc_gain, data, sizeof(bms_cali->cadc_gain));
+			bms_cali->temp1_offs = extTemp - bms_info->temperature1;
+			bms_cali->temp2_offs = extTemp - bms_info->temperature2;
+			bms_cali->temp3_offs = extTemp - bms_info->temperature3;
+			make_pack_to_send(bms, cmd, len, data);
+			break;
+		}
+		case CMD_POWER_HOLD: {
+			bms_set_state(bms, BMS_POWERON_ANIM_STATE);
+			make_pack_to_send(bms, cmd, len, data);
+			break;
+		}
+		case CMD_POWER_OFF: {
+			bms_set_state(bms, BMS_SHUTDOWN_STATE);
+			make_pack_to_send(bms, cmd, len, data);
+			break;
+		}
+		case CMD_RECOVERY: {
+			enteryRecovery[1] = 1;
+			enteryRecovery[2] = BOOT_ARG_FLAG_RECOVERY;
+			strore_bms_info_write(bms);
+			jump_to_boot();
+			break;
+		}
+		case CMD_STORE_READ_ALL: {
+			struct afe_last_info info;
+			int count = strore_bms_info_get_count(bms);
+			int len = offsetof(struct afe_last_info, unuse) - offsetof(struct afe_last_info, voltage);
+			for (int i = 0; i < count; i++) {
+				if (strore_bms_info_read_by_idx(bms, i, &info) == true) {
+					make_pack_to_send(bms, cmd, len, (uint8_t *)&info.voltage);
+					k_sleep(K_MSEC(1));
+				}
+			}
+			make_pack_to_send(bms, CMD_STORE_READ_END, 0, 0);
+			break;
+		}
+		case CMS_SYNC_TIMESTAMP: {
+			if (len != 4) {
+				return;
+			}
+			memcpy(&bms->sync_timestamp, data, len);
+			make_pack_to_send(bms, cmd, len, data);
+			break;
+		}
+		case CMS_AFE_CFG_GET: {
+			uint8_t data[26];
+			bms_afe_cfg_get(bms->dev, data, sizeof(data));
+			make_pack_to_send(bms, cmd, sizeof(data), data);
+			break;
+		}
+		default: {
+			data[0] = -1;
+			make_pack_to_send(bms, cmd, 1, data);
+			break;
+		}
 	}
 }
 

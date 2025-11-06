@@ -77,6 +77,7 @@ static void strore_bms_info_read(struct bms_t * bms)
   const struct flash_area * fap;
   struct flash_sector bms_info_sector;
   int sec_cnt = 1;
+  
   k_sem_take(&data->info_lock, K_FOREVER);
 
   memset((void *)bms_last_info, 0, sizeof(struct afe_last_info));
@@ -86,14 +87,18 @@ static void strore_bms_info_read(struct bms_t * bms)
   flash_area_get_sectors(BMS_INFO_AREA, &sec_cnt, &bms_info_sector);
 
   for (int i = 0; i < bms_info_sector.fs_size; i += sizeof(struct afe_last_info)) {
+
     flash_area_read(fap, i, bms_last_info, sizeof(struct afe_last_info));
+    
     if (bms_last_info->magic == AFE_LAST_INFO_MAGIC) {
+    
       goto exit;
+    
     } else if (bms_last_info->magic != 0xFFFFFFFF) {
-      // TODO: bms info is importent, must handle old data when structrue is
-      // modified .by zhengweiming
+    
       strore_bms_info_init(bms_last_info);
       goto exit;
+    
     }
   }
 
@@ -125,7 +130,7 @@ exit:
 void strore_bms_info_write(struct bms_t * bms)
 {
   struct afe_ddt_data * data = (struct afe_ddt_data *)bms->dev->data;
-  const struct afe_ddt_cfg * afe_cfg = (struct afe_ddt_data *)bms->dev->config;
+  const struct afe_ddt_cfg * afe_cfg = (struct afe_ddt_cfg *)bms->dev->config;
   struct afe_last_info * bms_last_info = &data->last_info;
   struct afe_sys_info * bms_info = &data->info;
   const struct flash_area *fap, *backup_fap;
@@ -136,39 +141,43 @@ void strore_bms_info_write(struct bms_t * bms)
   uint32_t temp[4];
 
   k_sem_take(&data->info_lock, K_FOREVER);
-  bms_last_info->voltage = bms_info->voltage;
-  bms_last_info->temperature1 = bms_info->temperature1;
-  bms_last_info->temperature2 = bms_info->temperature2;
-  bms_last_info->temperature3 = bms_info->temperature3;
-  bms_last_info->full_charge_coulomb = bms_info->full_charge_coulomb;
-  bms_last_info->remain_coulomb = bms_info->remain_coulomb;
-  bms_last_info->remain_soc = bms_info->remain_soc;
-  bms_last_info->poweronCount += 1;
-  bms_last_info->cycle_count = bms_info->cycle_count;
-  bms_last_info->coulomb_count_mAs = bms_info->coulomb_count_mAs;
-  bms_last_info->soc_delta = bms_info->soc_delta;
-  bms_last_info->poweroff_ts = bms->sync_timestamp;
-  bms_last_info->pack_stat.bits.full_discharge = bms_info->pack_stat.bits.full_discharge;
-  bms_last_info->pack_stat.bits.full_charge = bms_info->pack_stat.bits.full_charge;
-  bms_last_info->build_timestamp = bms_info->build_timestamp;
+  bms_last_info->voltage                        = bms_info->voltage;
+  bms_last_info->temperature1                   = bms_info->temperature1;
+  bms_last_info->temperature2                   = bms_info->temperature2;
+  bms_last_info->temperature3                   = bms_info->temperature3;
+  bms_last_info->full_charge_coulomb            = bms_info->full_charge_coulomb;
+  bms_last_info->remain_coulomb                 = bms_info->remain_coulomb;
+  bms_last_info->remain_soc                     = bms_info->remain_soc;
+  bms_last_info->poweronCount                   += 1;
+  bms_last_info->cycle_count                    = bms_info->cycle_count;
+  bms_last_info->coulomb_count_mAs              = bms_info->coulomb_count_mAs;
+  bms_last_info->soc_delta                      = bms_info->soc_delta;
+  bms_last_info->poweroff_ts                    = bms->sync_timestamp;
+  bms_last_info->pack_stat.bits.full_discharge  = bms_info->pack_stat.bits.full_discharge;
+  bms_last_info->pack_stat.bits.full_charge     = bms_info->pack_stat.bits.full_charge;
+  bms_last_info->build_timestamp                = bms_info->build_timestamp;
+  
   if (update_long_endurance_charge_voltage_flag) {
+
     bms_last_info->long_endurance_charge_voltage = record_min_volt;
+  
   }
 
   if (bms_last_info->long_endurance_charge_voltage > afe_cfg->long_endurance_charge_voltage) {
+
     bms_last_info->long_endurance_charge_voltage = afe_cfg->long_endurance_charge_voltage;
+  
   }
 
   if(bms_last_info->long_endurance_charge_voltage <= 0){
+
     bms_last_info->long_endurance_charge_voltage = afe_cfg->long_endurance_charge_voltage;
+  
   }
 
-  if (
-    bms_last_info->charge_coulomb >= bms_info->full_charge_coulomb &&
-    bms_last_info->discharge_coulomb >= bms_info->full_charge_coulomb) {
+  if (bms_last_info->charge_coulomb >= bms_info->full_charge_coulomb && bms_last_info->discharge_coulomb >= bms_info->full_charge_coulomb) {
     bms_last_info->charge_coulomb -= bms_info->full_charge_coulomb;
     bms_last_info->discharge_coulomb -= bms_info->full_charge_coulomb;
-
     bms_last_info->cycle_count++;
   }
 
@@ -183,19 +192,21 @@ void strore_bms_info_write(struct bms_t * bms)
   flash_area_get_sectors(BMS_INFO_BACKUP_AREA, &sec_cnt, &backup_sector);
 
   if (free_cnt == 0) {
+
     flash_area_erase(backup_fap, 0, backup_sector.fs_size);
+  
     for (int i = 0; i < backup_sector.fs_size; i += sizeof(temp)) {
       flash_area_read(fap, i, temp, sizeof(temp));
       flash_area_write(backup_fap, i, temp, sizeof(temp));
     }
+  
     flash_area_erase(fap, 0, sector.fs_size);
     free_cnt = strore_bms_info_flash_free_count();
+  
   }
 
   do {
-    rst = flash_area_write(
-      fap, (free_cnt - 1) * sizeof(struct afe_last_info), bms_last_info,
-      sizeof(struct afe_last_info));
+    rst = flash_area_write(fap, (free_cnt - 1) * sizeof(struct afe_last_info), bms_last_info,sizeof(struct afe_last_info));
     retry--;
   } while (rst != 0 && retry > 0);
 
@@ -241,11 +252,8 @@ void strore_bms_factory_write(struct bms_t * bms)
   int sec_cnt = 1;
 
   flash_area_open(BMS_FACTORY_AREA, &fap);
-
   flash_area_get_sectors(BMS_FACTORY_AREA, &sec_cnt, &sector);
-
   flash_area_erase(fap, 0, sector.fs_size);
-
   flash_area_write(fap, 0, bms_cali, sizeof(struct afe_calibrate));
 
   LOG_DBG(
@@ -255,6 +263,7 @@ void strore_bms_factory_write(struct bms_t * bms)
     bms_cali->temp2_offs, bms_cali->temp3_offs, bms_cali->calibrated);
 
   flash_area_close(fap);
+  
 }
 void strore_init(struct bms_t * bms)
 {

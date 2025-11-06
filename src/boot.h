@@ -215,8 +215,7 @@ __attribute__((unused)) static void boot_arg_save(struct boot_arg *arg)
 
 	arg->cnt++;
 	do {
-		rst = flash_area_write(fap, (free_cnt - 1) * sizeof(struct boot_arg), arg,
-				       sizeof(struct boot_arg));
+		rst = flash_area_write(fap, (free_cnt - 1) * sizeof(struct boot_arg), arg, sizeof(struct boot_arg));
 		retry--;
 	} while (rst != 0 && retry > 0);
 
