@@ -86,7 +86,6 @@ void main(void)
     }
 
     k_sleep(K_MSEC(1));
-    
   }
 
   bms_update_cb_reg(bms_dev, bms_update);
@@ -110,6 +109,10 @@ void main(void)
     }
     
     task_wdt_feed(task_wdt_id);
+
+    if(data->info.voltage < 20) {
+        led_set_toggle(4);
+    }
 
     k_sleep(K_MSEC(100));
   }

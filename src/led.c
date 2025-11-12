@@ -18,6 +18,7 @@ static const struct gpio_dt_spec leds[] = {
 	GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), led_p34_gpios),
 	GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), led_p56_gpios),
 	GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), led_p78_gpios),
+	GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), led_alarm_gpios),
 };
 
 
@@ -32,12 +33,14 @@ void led_init(struct bms_t *bms)
 			return;
 		}
 
-		ret = gpio_pin_configure_dt(&leds[i], GPIO_OUTPUT_INACTIVE);
+		ret = gpio_pin_configure_dt(&leds[i], GPIO_OUTPUT_ACTIVE);
 		if (ret < 0) {
 			LOG_ERR("Error %d: failed to configure %s pin %d\n", ret,leds[i].port->name, leds[i].pin);
 			return;
 		}
 	}
+	
+	led_set_state(4,false);
 }
 
 void led_set_state(int idx, bool state)

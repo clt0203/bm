@@ -94,12 +94,17 @@ static inline void fault_check(struct bms_t *bms)
 	}
 
 	if (bms_get_state(bms) == BMS_POWERON_STATE || bms_get_state(bms) == BMS_FLASH_STATE) {
+
 		if (bms->sm_fault_code)
 			bms_set_state(bms, BMS_FAULT_STATE);
+
 	} else if (bms_get_state(bms) == BMS_FAULT_STATE) {
+
 		if (bms->sm_fault_code == 0 && bms->sm_fault_runtime)
 			bms_set_state(bms, BMS_POWERON_STATE);
+
 	}
+
 }
 
 static void canid_check(struct bms_t *bms)
@@ -123,7 +128,7 @@ static void canid_check(struct bms_t *bms)
 		bms->can_id_online_tick = 0;
 		bms_chgmos_opt(bms->dev, false);
 		bms_dsgmos_opt(bms->dev, false);
-	
+
 	}
 }
 
@@ -373,7 +378,6 @@ static void bms_flash_run(void *obj)
 	if (bms->sm_flash_click) {
 		tick = 0;
 		soc = 100;
-		// led_display_soc(soc);
 	} else {
 		tick += MAX_FREQUENCY / bms->sm_frequency;
 		if (tick++ >= MAX_FREQUENCY * 3) {
@@ -408,7 +412,7 @@ static void bms_shutdown_run(void *obj)
 	static int shutdown_tick = 100;
 
 	led_display_soc(shutdown_tick);
-	if (shutdown_tick == 10) {
+	if (shutdown_tick == 100) {
 		bms_chgmos_opt(bms->dev, false);
 		bms_dsgmos_opt(bms->dev, false);
 	} else if (shutdown_tick == 0) {

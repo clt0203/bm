@@ -1,6 +1,7 @@
 #include "can.h"
 #include "key.h"
 #include "state.h"
+#include <battery_manager_system/ddt_bms.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/init.h>
@@ -49,13 +50,19 @@ static void pwr_key_callback(const struct device *port, struct gpio_callback *cb
 
 	int pwr_key_active = gpio_pin_get_dt(&pwrkey);
 	if (pwr_key_active) {
+
 		k_timer_start(&shake_dect, K_MSEC(50), K_NO_WAIT);
+		
 	} else {
+
 		if (bms_get_state(bms) == BMS_FLASH_STATE) {
 			bms->sm_flash_click = 0;
 		}
+
+		bms_set_state(bms,BMS_SHUTDOWN_STATE);
 		k_timer_stop(&long_press_dect);
 		k_timer_stop(&shake_dect);
+		
 	}
 }
 
@@ -67,14 +74,20 @@ static void click_worker(struct k_work *work)
 	make_pack_to_send(bms, CMD_KEY_TEST, 0, NULL);
 
 	if (bms_get_state(bms) == BMS_INIT_STATE) {
+
 		bms->sm_init_tick = 0;
-		k_timer_start(&long_press_dect, K_MSEC(1000), K_NO_WAIT);
+		k_timer_start(&long_press_dect, K_MSEC(100), K_NO_WAIT);
+
 	} else if (bms_get_state(bms) == BMS_POWERON_STATE || bms_get_state(bms) == BMS_FAULT_STATE) {
+
 		bms->sm_flash_click = 1;
 		bms_set_state(bms, BMS_FLASH_STATE);
+
 	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {
+
 		bms->sm_flash_click = 1;
-		k_timer_start(&long_press_dect, K_MSEC(1000), K_NO_WAIT);
+		k_timer_start(&long_press_dect, K_MSEC(100), K_NO_WAIT);
+
 	}
 }
 
@@ -85,11 +98,14 @@ static void long_press_worker(struct k_work *work)
 	LOG_DBG("long press");
 
 	if (bms_get_state(bms) == BMS_INIT_STATE) 		  {
-		bms_set_state(bms, BMS_POWERON_ANIM_STATE);
-	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {
-		bms_set_state(bms, BMS_SHUTDOWN_STATE);
-	}
 
+		bms_set_state(bms, BMS_POWERON_ANIM_STATE);
+
+	} else if (bms_get_state(bms) == BMS_FLASH_STATE) {
+
+		bms_set_state(bms, BMS_SHUTDOWN_STATE);
+
+	}
 }
 
 int key_init(struct bms_t *bms)
