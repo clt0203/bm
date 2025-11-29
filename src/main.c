@@ -110,8 +110,10 @@ void main(void)
     
     task_wdt_feed(task_wdt_id);
 
-    if(data->info.voltage < 20) {
-        led_set_toggle(4);
+    if(data->info.voltage < 40000) {
+      led_set_toggle(4);
+    }else if(data->info.voltage >= 40000){
+      led_set_state(4,true);
     }
 
     k_sleep(K_MSEC(100));

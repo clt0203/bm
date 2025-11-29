@@ -38,9 +38,10 @@ void led_init(struct bms_t *bms)
 			LOG_ERR("Error %d: failed to configure %s pin %d\n", ret,leds[i].port->name, leds[i].pin);
 			return;
 		}
+		
 	}
 	
-	led_set_state(4,false);
+	led_set_state(4,true);
 }
 
 void led_set_state(int idx, bool state)
